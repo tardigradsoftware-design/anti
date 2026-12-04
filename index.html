@@ -2,13 +2,305 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TRD ASMR</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0a0a0f; color: #e5e7eb; font-family: system-ui, sans-serif; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRD ASMR Studio — Viral Fizik &amp; Makine Stüdyosu</title>
+  <meta name="description" content="1080x1920 60fps viral ASMR makine ve fizik video stüdyosu. Kategorilere ayrılmış makineler ve tek tıkla MP4 indirme." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles/studio.css" />
 </head>
 <body>
-  <p>Yakında...</p>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-menu" class="menu-btn" aria-label="Menü">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>TRD STUDIO</span>
+      </div>
+      <div class="active-crumb">
+        <span id="crumb-cat">Motorlar</span>
+        <span>/</span>
+        <strong id="crumb-game">V-Twin Motor</strong>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-export-open" class="btn btn-primary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>MP4 İndir</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Category Folder Drawer (Mobile Slide-out / Desktop Docked) -->
+    <aside id="cat-drawer" class="cat-drawer" aria-label="Oyun Kategorileri">
+      <div class="drawer-head">
+        <span class="drawer-title">Kategoriler &amp; Klasörler</span>
+        <button id="btn-close-drawer" class="btn btn-ghost btn-icon btn-close-drawer" aria-label="Kapat">✕</button>
+      </div>
+      <div class="drawer-search">
+        <input id="drawer-search-input" type="search" placeholder="Makine veya kategori ara..." />
+      </div>
+      <nav id="folder-list" class="folder-list"></nav>
+    </aside>
+
+    <!-- Center 9:16 Live Stage -->
+    <section class="stage-col">
+      <div id="quick-strip" class="quick-strip" aria-label="Kategori Oyunları"></div>
+
+      <div class="canvas-shell">
+        <div class="canvas-frame">
+          <canvas id="stage-canvas" width="1080" height="1920"></canvas>
+          <button id="tap-sound-pill" class="tap-sound-pill" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <span>Ses için dokun</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-bar">
+        <div class="stage-actions">
+          <button id="btn-replay" class="btn btn-primary" type="button">Tekrar</button>
+          <button id="btn-seed" class="btn" type="button">Yeni Seed</button>
+          <button id="btn-sound" class="btn" type="button">Ses Kapalı</button>
+          <button id="btn-open-settings" class="btn mobile-only" type="button">Ayarlar</button>
+        </div>
+        <div id="live-readout" class="live-readout">0.0 sn · 1 top</div>
+      </div>
+    </section>
+
+    <!-- Right Settings Panel (Desktop Docked / Mobile Slide-up Sheet) -->
+    <aside id="settings-panel" class="settings-panel" aria-label="Stüdyo Ayarları">
+      <div class="sheet-head">
+        <span class="sheet-title">Stüdyo Ayarları</span>
+        <button id="btn-close-sheet" class="btn btn-ghost btn-icon btn-close-sheet" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-physics" type="button">Fizik</button>
+        <button class="tab-btn" data-tab="tab-look" type="button">Görünüm</button>
+        <button class="tab-btn" data-tab="tab-text" type="button">Yazı &amp; Ses</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- TAB 1: PHYSICS -->
+        <div id="tab-physics" class="tab-pane active">
+          <div class="machine-card-info">
+            <h3 id="info-name">V-Twin Motor</h3>
+            <p id="info-desc"></p>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span class="field-head"><span>Top stili</span></span>
+              <select id="sel-preset" class="select-input">
+                <option value="heap">Yığın (Yerçekimi)</option>
+                <option value="float">Süzülme</option>
+                <option value="cruise">Seyir (Yeni Stil)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-head"><span>Her ezilmede</span></span>
+              <select id="sel-split" class="select-input">
+                <option value="2">2 top</option>
+                <option value="3">3 top</option>
+                <option value="4">4 top</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Top boyutu</span><span id="val-size" class="field-val">26px</span></div>
+            <input id="rng-size" type="range" min="8" max="20" step="1" value="13" />
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Yerçekimi</span><span id="val-gravity" class="field-val">1250</span></div>
+            <input id="rng-gravity" type="range" min="0" max="2500" step="50" value="1250" />
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Sekme</span><span id="val-bounce" class="field-val">0.45</span></div>
+            <input id="rng-bounce" type="range" min="0" max="0.95" step="0.05" value="0.45" />
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Makine hızı</span><span id="val-pace" class="field-val">0.85x</span></div>
+            <input id="rng-pace" type="range" min="0.40" max="2.00" step="0.05" value="0.85" />
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Hızlanma</span><span id="val-speedup" class="field-val">2.0%</span></div>
+            <input id="rng-speedup" type="range" min="0" max="6.0" step="0.5" value="2.0" />
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Bölünme bekleme</span><span id="val-cooldown" class="field-val">1.00x</span></div>
+            <input id="rng-cooldown" type="range" min="0.40" max="2.50" step="0.10" value="1.00" />
+          </div>
+        </div>
+
+        <!-- TAB 2: APPEARANCE -->
+        <div id="tab-look" class="tab-pane">
+          <div class="field">
+            <div class="field-head"><span>Top görünümü</span></div>
+            <div id="ball-style-group" class="seg-group">
+              <button class="seg-btn active" data-style="glossy" type="button">Parlak</button>
+              <button class="seg-btn" data-style="neon" type="button">Neon</button>
+              <button class="seg-btn" data-style="flat" type="button">Düz</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head"><span>Renk paleti</span></div>
+            <div id="palette-grid" class="palette-grid"></div>
+          </div>
+
+          <label class="field">
+            <span class="field-head"><span>Arka plan</span></span>
+            <select id="sel-bg" class="select-input">
+              <option value="midnight">Gece Yarısı</option>
+              <option value="graphite">Grafit</option>
+              <option value="espresso">Espresso</option>
+              <option value="forest">Orman</option>
+              <option value="plum">Erik</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- TAB 3: TEXT & AUDIO -->
+        <div id="tab-text" class="tab-pane">
+          <label class="check-row">
+            <span>Üstteki soru</span>
+            <input id="chk-question" type="checkbox" checked />
+          </label>
+
+          <label class="field">
+            <span class="field-head"><span>Sorudaki hedef sayı</span></span>
+            <input id="inp-target" class="text-input" type="number" min="100" max="2400" step="50" value="1000" />
+          </label>
+
+          <label class="field">
+            <span class="field-head"><span>Özel soru metni ({N} = sayı)</span></span>
+            <input id="inp-question" class="text-input" type="text" placeholder="Motor {N} topu taşıyabilir mi?" />
+          </label>
+
+          <label class="check-row">
+            <span>Canlı sayaç</span>
+            <input id="chk-counter" type="checkbox" checked />
+          </label>
+
+          <label class="field">
+            <span class="field-head"><span>Kanal filigranı (boş = yok)</span></span>
+            <input id="inp-channel" class="text-input" type="text" placeholder="@KANALIN" value="@TRDASMR" />
+          </label>
+
+          <label class="field">
+            <span class="field-head"><span>Ses efekti paketi</span></span>
+            <select id="sel-sound" class="select-input">
+              <option value="pop">Klasik Pop</option>
+              <option value="glass">Cam</option>
+              <option value="wood">Ahşap</option>
+              <option value="bubble">Baloncuk</option>
+              <option value="bell">Çan</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- HD MP4 Export Modal -->
+  <div id="export-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="export-title">HD Video İndir (MP4)</h2>
+        <button id="btn-export-close" class="btn btn-ghost btn-icon" type="button" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="export-meta">
+        <span id="export-meta-machine">Makine: —</span>
+        <span id="export-meta-spec">Format: 1080 × 1920 · 60 FPS · MP4 + Ses</span>
+      </div>
+
+      <label class="field">
+        <span class="field-head"><span>Maksimum süre (halka patlayınca otomatik durur)</span></span>
+        <select id="sel-export-dur" class="select-input">
+          <option value="25">25 saniye</option>
+          <option value="32" selected>32 saniye (Önerilen)</option>
+          <option value="45">45 saniye</option>
+        </select>
+      </label>
+
+      <div class="progress-track">
+        <div id="export-progress-fill" class="progress-fill"></div>
+      </div>
+
+      <div class="export-status">
+        <span id="export-phase">Hazır</span>
+        <span id="export-pct">0%</span>
+      </div>
+
+      <button id="btn-export-start" class="btn btn-primary" type="button" style="height:42px;">
+        MP4 Oluştur ve İndir
+      </button>
+    </div>
+  </div>
+
+  <!-- Vendor & Core Engine -->
+  <script src="assets/js/vendor/mp4-muxer.min.js"></script>
+  <script src="assets/js/core/prng.js"></script>
+  <script src="assets/js/core/audio.js"></script>
+  <script src="assets/js/core/physics.js"></script>
+  <script src="assets/js/core/renderer.js"></script>
+  <script src="assets/js/core/exporter.js"></script>
+  <script src="assets/js/core/engine.js"></script>
+
+  <!-- Category 1: Pres & Eziciler -->
+  <script src="games/pres-ve-eziciler/hydraulic-press.js"></script>
+  <script src="games/pres-ve-eziciler/stamp-mill.js"></script>
+  <script src="games/pres-ve-eziciler/trip-hammer.js"></script>
+  <script src="games/pres-ve-eziciler/gear-crusher.js"></script>
+
+  <!-- Category 2: Kesici & Bıçaklar -->
+  <script src="games/kesici-ve-bicaklar/guillotine.js"></script>
+  <script src="games/kesici-ve-bicaklar/giant-scissors.js"></script>
+  <script src="games/kesici-ve-bicaklar/camera-iris.js"></script>
+  <script src="games/kesici-ve-bicaklar/spinning-pinwheels.js"></script>
+
+  <!-- Category 3: Motor & Mekanizmalar -->
+  <script src="games/motor-ve-mekanizmalar/v-twin-engine.js"></script>
+  <script src="games/motor-ve-mekanizmalar/giant-metronome.js"></script>
+  <script src="games/motor-ve-mekanizmalar/radial-engine.js"></script>
+  <script src="games/motor-ve-mekanizmalar/three-jaw-chuck.js"></script>
+
+  <!-- Category 4: Özel Viral Modlar -->
+  <script src="games/ozel-modlar/giant-ball-press.js"></script>
+  <script src="games/ozel-modlar/gravity-flip-scissors.js"></script>
+  <script src="games/ozel-modlar/steel-rams.js"></script>
+  <script src="games/ozel-modlar/duel-press-vs-guillotine.js"></script>
+
+  <!-- Catalog & App UI -->
+  <script src="assets/js/catalog.js"></script>
+  <script src="assets/js/ui/app.js"></script>
 </body>
 </html>
