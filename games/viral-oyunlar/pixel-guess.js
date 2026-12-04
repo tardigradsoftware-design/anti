@@ -297,37 +297,26 @@
         }
       }
 
-      // Sleek Overhead Steel Knife + Directional Shadow slicing along current axis!
+      // Sleek Razor-Thin Overhead Brushed-Steel Knife + Soft Cast Shadow strictly along exact cut axis!
       if (knifeAnim.active) {
         const sweep = Math.sin(knifeAnim.progress * Math.PI);
         ctx.save();
         if (knifeAnim.axis === 'v') {
           const kx = bx + knifeAnim.pos * size;
-          // Crisp knife shadow on board
-          ctx.fillStyle = 'rgba(0,0,0,0.22)';
-          ctx.fillRect(kx + 18, by - 40, 14, size + 90);
-          // Steel blade spine
-          const kg = ctx.createLinearGradient(kx - 7, 0, kx + 7, 0);
-          kg.addColorStop(0, '#94a3b8'); kg.addColorStop(0.5, '#f8fafc'); kg.addColorStop(1, '#475569');
+          ctx.fillStyle = 'rgba(0,0,0,0.20)';
+          ctx.fillRect(kx + 12, by - 24, 9, size + 56);
+          const kg = ctx.createLinearGradient(kx - 4, 0, kx + 4, 0);
+          kg.addColorStop(0, '#64748b'); kg.addColorStop(0.45, '#f8fafc'); kg.addColorStop(1, '#334155');
           ctx.fillStyle = kg;
-          ctx.fillRect(kx - 7, by - 140 + sweep * 55, 14, size + 160);
-          // Black ergonomic knife handle at top
-          ctx.fillStyle = '#18181b';
-          ctx.beginPath();
-          ctx.roundRect(kx - 11, by - 270 + sweep * 55, 22, 145, 8);
-          ctx.fill();
+          ctx.fillRect(kx - 4, by - 55 + sweep * 32, 8, size + 82);
         } else {
           const ky = by + knifeAnim.pos * size;
-          ctx.fillStyle = 'rgba(0,0,0,0.22)';
-          ctx.fillRect(bx - 40, ky + 18, size + 90, 14);
-          const kg = ctx.createLinearGradient(0, ky - 7, 0, ky + 7);
-          kg.addColorStop(0, '#94a3b8'); kg.addColorStop(0.5, '#f8fafc'); kg.addColorStop(1, '#475569');
+          ctx.fillStyle = 'rgba(0,0,0,0.20)';
+          ctx.fillRect(bx - 24, ky + 12, size + 56, 9);
+          const kg = ctx.createLinearGradient(0, ky - 4, 0, ky + 4);
+          kg.addColorStop(0, '#64748b'); kg.addColorStop(0.45, '#f8fafc'); kg.addColorStop(1, '#334155');
           ctx.fillStyle = kg;
-          ctx.fillRect(bx - 120 + sweep * 55, ky - 7, size + 150, 14);
-          ctx.fillStyle = '#18181b';
-          ctx.beginPath();
-          ctx.roundRect(bx - 255 + sweep * 55, ky - 11, 145, 22, 8);
-          ctx.fill();
+          ctx.fillRect(bx - 55 + sweep * 32, ky - 4, size + 82, 8);
         }
         ctx.restore();
       }

@@ -59,15 +59,25 @@
       slots.push({ x: Math.cos(a) * OVAL_RX, z: Math.sin(a) * OVAL_RZ });
     }
 
-    const ringPts = [];
+    // Glowing cyan-to-magenta gradient oval border ring (matching 08_cup_die.mp4)
     const RING_RX = OVAL_RX + 0.88;
     const RING_RZ = OVAL_RZ + 1.25;
-    for (let i = 0; i <= 96; i++) {
-      const a = (i / 96) * Math.PI * 2;
-      ringPts.push(new THREE.Vector3(Math.cos(a) * RING_RX, 0.015, Math.sin(a) * RING_RZ));
+    const ringSegs = 96;
+    const ringPos = [];
+    const ringCols = [];
+    const cCyan = new THREE.Color(0x38bdf8);
+    const cPink = new THREE.Color(0xc084fc);
+    const cTmp = new THREE.Color();
+    for (let i = 0; i <= ringSegs; i++) {
+      const a = (i / ringSegs) * Math.PI * 2;
+      ringPos.push(Math.cos(a) * RING_RX, 0.018, Math.sin(a) * RING_RZ);
+      cTmp.copy(cCyan).lerp(cPink, 0.5 + 0.5 * Math.sin(a));
+      ringCols.push(cTmp.r, cTmp.g, cTmp.b);
     }
-    const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
-    const ringMat = new THREE.LineBasicMaterial({ color: 0x4f7cff, transparent: true, opacity: 0.82 });
+    const ringGeo = new THREE.BufferGeometry();
+    ringGeo.setAttribute('position', new THREE.Float32BufferAttribute(ringPos, 3));
+    ringGeo.setAttribute('color', new THREE.Float32BufferAttribute(ringCols, 3));
+    const ringMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92 });
     scene.add(new THREE.Line(ringGeo, ringMat));
 
     // Build realistic upright-inverted glossy crimson Solo party cup via LatheGeometry
@@ -86,12 +96,12 @@
         new THREE.Vector2(0.30, 1.06),    // top flat radius
         new THREE.Vector2(0.0, 1.06),     // closed flat top center
       ];
-      const geo = new THREE.LatheGeometry(pts, 44);
+      const geo = new THREE.LatheGeometry(pts, 48);
       const mat = new THREE.MeshStandardMaterial({
-        color: 0xb80f16,
-        roughness: 0.24,
-        metalness: 0.08,
-        envMapIntensity: 0.35,
+        color: 0xa40c14,
+        roughness: 0.20,
+        metalness: 0.10,
+        envMapIntensity: 0.42,
       });
       const cup = new THREE.Mesh(geo, mat);
       cup.castShadow = true;
@@ -99,8 +109,8 @@
 
       // Crisp glossy red lip accent at base
       const lip = new THREE.Mesh(
-        new THREE.TorusGeometry(0.485, 0.022, 12, 44),
-        new THREE.MeshStandardMaterial({ color: 0xef2330, roughness: 0.20, metalness: 0.1, envMapIntensity: 0.35 })
+        new THREE.TorusGeometry(0.485, 0.022, 12, 48),
+        new THREE.MeshStandardMaterial({ color: 0xdf1d2a, roughness: 0.18, metalness: 0.12, envMapIntensity: 0.42 })
       );
       lip.rotation.x = Math.PI / 2;
       lip.position.y = 0.025;

@@ -1,17 +1,17 @@
-// Kategori: 3D Kesim Stüdyosu — 3D Havada Kesim (1 → 25.000 Kesim · Real CC0 GLTF + Real 3D Triangle Mesh Slicer!)
+// Kategori: 3D Kesim Stüdyosu — 3D Havada Kesim (1 → 25.000 Kesim · Exact 3D Plane-Aligned Knives + Real Mesh Slicer!)
 (function () {
   window.TRD = window.TRD || {};
   window.TRD.machines = window.TRD.machines || {};
 
   // Escalating Viral Rounds matching 07_25k_cuts.mp4 (~32s total)
   const ROUNDS = [
-    { cuts: 1,     mode: 'mesh',  meshPlanes: 1,  dur: 3.9, slashFrac: 0.42 },
-    { cuts: 3,     mode: 'mesh',  meshPlanes: 3,  dur: 4.3, slashFrac: 0.46 },
-    { cuts: 10,    mode: 'mesh',  meshPlanes: 4,  dur: 4.6, slashFrac: 0.50 },
-    { cuts: 60,    mode: 'grain', grid: 11,       dur: 4.8, slashFrac: 0.55 },
-    { cuts: 250,   mode: 'grain', grid: 14,       dur: 5.0, slashFrac: 0.58 },
-    { cuts: 2500,  mode: 'grain', grid: 18,       dur: 5.0, slashFrac: 0.60 },
-    { cuts: 25000, mode: 'grain', grid: 21,       dur: 5.4, slashFrac: 0.62 },
+    { cuts: 1,     mode: 'mesh',  meshPlanes: 1,  dur: 4.0, slashFrac: 0.44 },
+    { cuts: 3,     mode: 'mesh',  meshPlanes: 3,  dur: 4.4, slashFrac: 0.48 },
+    { cuts: 10,    mode: 'mesh',  meshPlanes: 4,  dur: 4.7, slashFrac: 0.52 },
+    { cuts: 60,    mode: 'grain', grid: 13,       dur: 4.8, slashFrac: 0.56 },
+    { cuts: 250,   mode: 'grain', grid: 17,       dur: 5.0, slashFrac: 0.58 },
+    { cuts: 2500,  mode: 'grain', grid: 21,       dur: 5.0, slashFrac: 0.60 },
+    { cuts: 25000, mode: 'grain', grid: 24,       dur: 5.4, slashFrac: 0.62 },
   ];
 
   function createSession(config, seed) {
@@ -22,56 +22,64 @@
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1080 / 1920, 0.1, 60);
-    camera.position.set(0, 3.65, 8.9);
-    camera.lookAt(0, 1.55, 0);
+    camera.position.set(0, 3.85, 9.95);
+    camera.lookAt(0, 1.38, 0);
 
     S3D.buildStudioEnvironment(scene, {
-      bgColor: 0x1a131f,
-      boardW: 5.2,
-      boardD: 2.9,
+      voidGradient: ['#100916', '#2b1f32'],
+      boardW: 4.35,
+      boardD: 2.45,
+      boardH: 0.20,
+      boardSlot: true,
       withWall: false,
-      useRealBoard: false,
+      keyPos: [-3.2, 9.6, 6.2],
     });
 
-    const floatY = 1.95; // Object hovers dramatically above the wooden cutting board!
+    const floatY = 1.48; // Object hovers cleanly below title and above the rounded beech board!
     const objectRoot = new THREE.Group();
     scene.add(objectRoot);
 
-    // 3 High-Speed 3D Chef Knives slashing from diagonal 3D angles!
+    // 3 Sleek Razor-Thin Brushed-Steel Blades (bladeOnly = zero chunky handle!) + Motion-Blur Ghosts!
     const knives = [];
+    const knifeGhosts = [];
     for (let k = 0; k < 3; k++) {
-      const kn = S3D.createChefKnife();
+      const kn = S3D.createChefKnife({ bladeLenL: 1.9, bladeLenR: 1.9, bladeH: 0.34, bladeOnly: true });
       kn.visible = false;
       scene.add(kn);
       knives.push(kn);
+
+      const gh = S3D.createChefKnife({ bladeLenL: 1.9, bladeLenR: 1.9, bladeH: 0.34, bladeOnly: true, ghost: true, opacity: 0.20 });
+      gh.visible = false;
+      scene.add(gh);
+      knifeGhosts.push(gh);
     }
 
-    // Flying juice/dust droplets during rapid slashing
-    const SPARK_MAX = 72;
-    const sparkGeo = new THREE.SphereGeometry(0.032, 6, 6);
-    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff3f8 });
+    // Crisp flying juice/mist droplets during slashing
+    const SPARK_MAX = 84;
+    const sparkGeo = new THREE.SphereGeometry(0.026, 6, 6);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff4fa });
     const sparkMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_MAX);
     const sparks = [];
     for (let i = 0; i < SPARK_MAX; i++) sparks.push({ x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
     scene.add(sparkMesh);
 
-    // GLSL Plane-Cut Shader Uniforms (up to 48 exact 3D great-circle cut seams on real GLTF!)
+    // GLSL Plane-Cut Shader Uniforms (up to 48 exact 3D great-circle cut seams!)
     const planeArray = [];
     for (let i = 0; i < 48; i++) planeArray.push(new THREE.Vector4(0, 1, 0, 0));
     const shaderUniforms = {
       uPlanes: { value: planeArray },
       uPlaneCount: { value: 0 },
       uCenter: { value: new THREE.Vector3(0, 1.1, 0) },
-      uLineW: { value: 0.024 },
-      uLineColor: { value: new THREE.Color(0xfff7e8) },
+      uLineW: { value: 0.016 },
+      uLineColor: { value: new THREE.Color(0xfff4f8) },
     };
 
     let modelEntry = null;
     let intactMesh = null;
-    let meshPieces = [];      // Real 3D sliced halves/wedges from sliceMeshByPlanes!
-    let instMesh = null;      // Granular mound for 60..25,000 cuts!
+    let meshPieces = [];
+    let instMesh = null;
     let voxels = [];
-    let roundPlanes = [];     // Precomputed 3D slash planes for this round
+    let roundPlanes = [];
     let roundIdx = 0;
     let roundTime = 0;
     let totalTime = 0;
@@ -83,6 +91,34 @@
 
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
+    const tmpBasis = new THREE.Matrix4();
+    const tmpCutDir = new THREE.Vector3();
+    const tmpBladeUp = new THREE.Vector3();
+    const tmpRef = new THREE.Vector3();
+    const tmpOrigin = new THREE.Vector3();
+
+    // Orient knife STRICTLY inside the exact 3D cut plane (pl.normal, pl.offset) passing through worldCenter!
+    // cutDir runs PARALLEL to the visible cut line across the screen; bladeUp points out toward camera!
+    function placeKnifeInPlane(kn, pl, worldCenter, sweep, edgeLift) {
+      const n = pl.normal;
+      if (Math.abs(n.z) < 0.85) tmpRef.set(0, 0, 1);
+      else tmpRef.set(0, 1, 0);
+      tmpCutDir.crossVectors(tmpRef, n).normalize();
+      tmpBladeUp.crossVectors(n, tmpCutDir).normalize();
+      if (tmpBladeUp.z < 0) {
+        tmpBladeUp.negate();
+        tmpCutDir.negate();
+      }
+
+      // Local +X = cutDir (blade length along visible seam), +Y = bladeUp (spine), +Z = n (plane normal!)
+      tmpBasis.makeBasis(tmpCutDir, tmpBladeUp, n);
+      kn.quaternion.setFromRotationMatrix(tmpBasis);
+
+      tmpOrigin.copy(worldCenter).addScaledVector(n, pl.offset);
+      kn.position.copy(tmpOrigin)
+        .addScaledVector(tmpCutDir, sweep)
+        .addScaledVector(tmpBladeUp, edgeLift);
+    }
 
     function clearPieces() {
       for (const p of meshPieces) {
@@ -108,14 +144,13 @@
       const list = [];
       const count = Math.min(48, Math.max(rd.meshPlanes || 1, Math.min(rd.cuts, 44)));
       if (rd.cuts === 1) {
-        // Exact iconic diagonal clean half-cut matching 07_25k_cuts.mp4 00:03!
-        const n = new THREE.Vector3(0.28, 0.92, 0.25).normalize();
+        // Iconic clean diagonal half-cut matching 07_25k_cuts.mp4 00:04!
+        const n = new THREE.Vector3(0.30, 0.92, 0.24).normalize();
         list.push({ normal: n, offset: 0.0 });
       } else if (rd.cuts === 3) {
-        // 3 orthogonal/angled planes -> 6-8 clean real 3D wedges!
-        list.push({ normal: new THREE.Vector3(0.15, 0.96, 0.2).normalize(), offset: 0.0 });
+        list.push({ normal: new THREE.Vector3(0.16, 0.97, 0.18).normalize(), offset: 0.0 });
         list.push({ normal: new THREE.Vector3(0.95, 0.12, 0.28).normalize(), offset: 0.0 });
-        list.push({ normal: new THREE.Vector3(-0.35, 0.14, 0.92).normalize(), offset: 0.0 });
+        list.push({ normal: new THREE.Vector3(-0.32, 0.15, 0.93).normalize(), offset: 0.0 });
       } else {
         for (let i = 0; i < count; i++) {
           const theta = rng() * Math.PI * 2;
@@ -125,7 +160,7 @@
             Math.cos(phi),
             Math.sin(phi) * Math.sin(theta)
           ).normalize();
-          const off = (rng() - 0.5) * 0.72;
+          const off = (rng() - 0.5) * 0.68;
           list.push({ normal: n, offset: off });
         }
       }
@@ -169,7 +204,7 @@
       }
       shaderUniforms.uPlaneCount.value = 0;
       shaderUniforms.uCenter.value.copy(center);
-      shaderUniforms.uLineW.value = rd.cuts <= 3 ? 0.032 : rd.cuts <= 30 ? 0.022 : 0.015;
+      shaderUniforms.uLineW.value = rd.cuts <= 3 ? 0.018 : rd.cuts <= 30 ? 0.013 : 0.010;
 
       const cutMat = S3D.cloneMaterialWithPlaneCuts(modelEntry.baseMaterial, shaderUniforms);
       intactMesh = new THREE.Mesh(modelEntry.geometry, cutMat);
@@ -178,7 +213,7 @@
       intactMesh.receiveShadow = true;
       objectRoot.add(intactMesh);
 
-      // Prepare granular pieces for high-cut rounds (60..25,000)
+      // Prepare crisp high-density flecks for 60..25,000 cuts
       voxels = [];
       if (rd.mode === 'grain') {
         const g = rd.grid;
@@ -190,21 +225,26 @@
             for (let iz = 0; iz < g; iz++) {
               const z = occ.minZ + ((iz + 0.5) / g) * occ.sz;
               if (!occ.insideWorld(x, y, z)) continue;
+              const isOuter = !occ.insideWorld(x + dx, y, z) || !occ.insideWorld(x - dx, y, z)
+                || !occ.insideWorld(x, y + dy, z) || !occ.insideWorld(x, y - dy, z);
+              const col = (isOuter && rng() < 0.65)
+                ? occ.sampleSkinWorld(x, z)
+                : occ.sampleFleshWorld(x, y, z);
               voxels.push({
                 x, y: y + floatY, z,
-                vx: (x + (rng() - 0.5) * 0.6) * 0.85,
+                vx: (x + (rng() - 0.5) * 0.55) * 0.85,
                 vy: (rng() - 0.35) * 1.4,
-                vz: (z + (rng() - 0.5) * 0.6) * 0.85,
+                vz: (z + (rng() - 0.5) * 0.55) * 0.85,
                 rx: rng() * 6, ry: rng() * 6, rz: rng() * 6,
-                vrx: (rng() - 0.5) * 10, vry: (rng() - 0.5) * 10, vrz: (rng() - 0.5) * 10,
-                halfY: dy * 0.48,
-                col: occ.sampleColorWorld(x, y, z),
+                vrx: (rng() - 0.5) * 11, vry: (rng() - 0.5) * 11, vrz: (rng() - 0.5) * 11,
+                halfY: dy * 0.46,
+                col,
               });
             }
           }
         }
-        const geo = new THREE.BoxGeometry(dx * 0.92, dy * 0.92, dz * 0.92);
-        const mat = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.04 });
+        const geo = new THREE.BoxGeometry(dx * 0.90, dy * 0.90, dz * 0.90);
+        const mat = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.04, envMapIntensity: 0.35 });
         instMesh = new THREE.InstancedMesh(geo, mat, Math.max(1, voxels.length));
         instMesh.castShadow = true;
         instMesh.receiveShadow = true;
@@ -218,6 +258,7 @@
       }
 
       knives.forEach((k) => { k.visible = false; });
+      knifeGhosts.forEach((k) => { k.visible = false; });
     }
 
     function triggerDrop() {
@@ -232,9 +273,9 @@
 
       if (intactMesh) intactMesh.visible = false;
       knives.forEach((k) => { k.visible = false; });
+      knifeGhosts.forEach((k) => { k.visible = false; });
 
       if (rd.mode === 'mesh') {
-        // REAL 3D TRIANGLE MESH SLICING -> genuine outer skin + real interior cross-section halves & wedges!
         const outerMat = modelEntry.baseMaterial ? modelEntry.baseMaterial.clone() : new THREE.MeshStandardMaterial({ color: 0x8b2252 });
         const interiorMat = new THREE.MeshStandardMaterial({
           map: S3D.getInteriorTexture(objDef.interiorType),
@@ -244,21 +285,26 @@
         });
         const usePlanes = roundPlanes.slice(0, rd.meshPlanes);
         const sliced = S3D.sliceMeshByPlanes(modelEntry.geometry, outerMat, interiorMat, usePlanes, center, 24);
-        meshPieces = sliced.map((s) => {
+        meshPieces = sliced.map((s, idx) => {
           s.group.position.y += floatY;
           scene.add(s.group);
           const dir = s.centroid.clone().sub(center);
-          if (dir.lengthSq() < 0.001) dir.set(rng() - 0.5, 0.3, rng() - 0.5);
+          if (dir.lengthSq() < 0.001) dir.set(idx % 2 === 0 ? 1 : -1, 0.25, rng() - 0.5);
           dir.normalize();
+          // Clean moderate lateral separation so both halves/wedges land dead-center on the cutting board!
+          const latBoost = rd.cuts === 1 ? 0.62 : 0.72;
+          const sideSign = Math.abs(dir.x) < 0.25 ? (idx % 2 === 0 ? 1 : -1) : Math.sign(dir.x);
+          const vx = (Math.abs(dir.x) < 0.25 ? sideSign * 0.65 : dir.x) * (latBoost + rng() * 0.35);
           return {
             group: s.group,
             halfH: s.halfH,
-            vx: dir.x * (1.2 + rng() * 1.1),
-            vy: dir.y * 0.8 + 0.55,
-            vz: dir.z * (1.1 + rng() * 1.0),
-            vrx: (rng() - 0.5) * 4.5,
-            vry: (rng() - 0.5) * 4.5,
-            vrz: (rng() - 0.5) * 4.5,
+            radius: Math.max(0.32, s.radius * 0.80),
+            vx,
+            vy: dir.y * 0.55 + 0.45,
+            vz: dir.z * (0.45 + rng() * 0.30),
+            vrx: (rng() - 0.5) * 3.6,
+            vry: (rng() - 0.5) * 3.6,
+            vrz: (rng() - 0.5) * 3.6,
             bounces: 0,
           };
         });
@@ -270,9 +316,9 @@
     function emitSparks(count) {
       for (let n = 0; n < count; n++) {
         const sp = sparks[Math.floor(rng() * SPARK_MAX)];
-        sp.x = (rng() - 0.5) * 1.4;
-        sp.y = floatY + 0.8 + (rng() - 0.5) * 1.3;
-        sp.z = (rng() - 0.5) * 1.1;
+        sp.x = (rng() - 0.5) * 1.3;
+        sp.y = floatY + 0.9 + (rng() - 0.5) * 1.2;
+        sp.z = (rng() - 0.5) * 1.0;
         sp.vx = (rng() - 0.5) * 5.2;
         sp.vy = (rng() - 0.3) * 4.0;
         sp.vz = (rng() - 0.5) * 4.0;
@@ -291,6 +337,7 @@
 
       const audio = [];
       const rd = ROUNDS[roundIdx];
+      const occ = modelEntry.occ;
       const pace = Math.max(0.5, Math.min(1.8, config.pace || 1.0));
       const effDt = dt * pace;
       roundTime += effDt;
@@ -298,50 +345,79 @@
 
       const tNorm = Math.min(1, roundTime / rd.dur);
       const slashEnd = rd.slashFrac;
+      const worldCenter = new THREE.Vector3(
+        (occ.minX + occ.maxX) * 0.5,
+        (occ.minY + occ.maxY) * 0.5 + floatY,
+        (occ.minZ + occ.maxZ) * 0.5
+      );
 
       if (tNorm < slashEnd) {
-        // ─── PHASE 1: FLOATING MULTI-KNIFE 3D SLASHING (ZERO EARLY DROP!) ───
+        // ─── PHASE 1: EXACT 3D PLANE-ALIGNED KNIFE SLASHING! ───
         const p = tNorm / slashEnd;
-        const easeP = rd.cuts > 30 ? Math.pow(p, 1.55) : p;
-        const done = Math.min(rd.cuts, Math.max(0, Math.floor(easeP * rd.cuts + 0.08)));
-        displayedCuts = done;
+        const nPlanes = roundPlanes.length;
 
-        const visSeams = Math.min(roundPlanes.length, Math.max(done > 0 ? 1 : 0, Math.floor(p * roundPlanes.length)));
-        shaderUniforms.uPlaneCount.value = visSeams;
+        if (rd.cuts <= 3) {
+          // Sequential crisp individual slashes: knife sweeps strictly along plane[i], seam appears AT EXACT CENTER CROSSING!
+          const u = p * nPlanes;
+          const curIdx = Math.min(nPlanes - 1, Math.floor(u));
+          const frac = u - Math.floor(u); // 0..1 within this single slash
 
-        // Animate 1..3 chef knives slashing cleanly through the active 3D plane!
-        const activeKnives = rd.cuts === 1 ? 1 : rd.cuts <= 3 ? 1 : 3;
-        for (let k = 0; k < knives.length; k++) {
-          const kn = knives[k];
-          if (k >= activeKnives) { kn.visible = false; continue; }
-          kn.visible = true;
-          const phase = (p * Math.min(rd.cuts, 18) + k * 0.33) % 1;
-          const sweep = (phase - 0.5) * 4.8;
-          const plIdx = Math.min(roundPlanes.length - 1, Math.floor(p * roundPlanes.length + k) % roundPlanes.length);
-          const pl = roundPlanes[plIdx];
-          // Orient blade parallel to the slash plane!
-          const angleZ = Math.atan2(pl.normal.x, pl.normal.y);
-          kn.rotation.set(0.18, (k - 1) * 0.45, -angleZ);
-          kn.position.set(
-            Math.cos(angleZ) * sweep,
-            floatY + 1.05 - Math.sin(angleZ) * sweep * 0.45 + pl.offset * 0.6,
-            0.35 + (k - 1) * 0.35
-          );
+          // Reveal seam `curIdx` ONLY once the blade crosses center (frac >= 0.48)!
+          const revealed = Math.min(nPlanes, curIdx + (frac >= 0.48 ? 1 : 0));
+          shaderUniforms.uPlaneCount.value = revealed;
+          displayedCuts = Math.min(rd.cuts, revealed);
+
+          // Single active knife slicing cleanly along exact plane `curIdx`!
+          const pl = roundPlanes[curIdx];
+          const sweep = (frac - 0.5) * 5.4;
+          const edgeLift = -0.18 + Math.abs(frac - 0.5) * 0.35;
+          knives[0].visible = true;
+          placeKnifeInPlane(knives[0], pl, worldCenter, sweep, edgeLift);
+          knives[1].visible = false;
+          knives[2].visible = false;
+
+          // Subtle motion-blur ghost trailing behind the slashing blade
+          knifeGhosts[0].visible = frac > 0.12 && frac < 0.88;
+          placeKnifeInPlane(knifeGhosts[0], pl, worldCenter, sweep - 0.38, edgeLift + 0.04);
+          knifeGhosts[1].visible = false;
+          knifeGhosts[2].visible = false;
+        } else {
+          // High-speed multi-knife barrage (10..25,000 cuts): all 3 blades strictly aligned to their active planes!
+          const easeP = rd.cuts > 30 ? Math.pow(p, 1.55) : p;
+          const done = Math.min(rd.cuts, Math.max(0, Math.floor(easeP * rd.cuts + 0.05)));
+          displayedCuts = done;
+
+          const visSeams = Math.min(nPlanes, Math.floor(p * nPlanes));
+          shaderUniforms.uPlaneCount.value = visSeams;
+
+          for (let k = 0; k < 3; k++) {
+            const kn = knives[k];
+            const gh = knifeGhosts[k];
+            kn.visible = true;
+            const cyc = (p * Math.min(rd.cuts, 18) + k * 0.33);
+            const frac = cyc - Math.floor(cyc);
+            const plIdx = Math.min(nPlanes - 1, (Math.floor(cyc) * 3 + k) % nPlanes);
+            const pl = roundPlanes[plIdx];
+            const sweep = (frac - 0.5) * 5.2;
+            placeKnifeInPlane(kn, pl, worldCenter, sweep, -0.12);
+            gh.visible = true;
+            placeKnifeInPlane(gh, pl, worldCenter, sweep - 0.42, -0.08);
+          }
         }
 
+        // Keep intactMesh strictly aligned with worldCenter (zero rotation offset so shader plane == knife plane!)
         if (intactMesh) {
-          // Subtle crisp vibration on impact
-          intactMesh.position.y = floatY + Math.sin(roundTime * 5) * 0.04;
-          intactMesh.rotation.y = Math.sin(roundTime * 1.4) * 0.08;
+          intactMesh.position.set(0, floatY, 0);
+          intactMesh.rotation.set(0, 0, 0);
         }
 
         const stepMod = rd.cuts <= 10 ? 1 : Math.max(1, Math.floor(rd.cuts / 22));
-        if (done > lastSoundCut && (done % stepMod === 0 || done === rd.cuts)) {
-          lastSoundCut = done;
-          emitSparks(rd.cuts > 30 ? 8 : 5);
+        if (displayedCuts > lastSoundCut && (displayedCuts % stepMod === 0 || displayedCuts === rd.cuts)) {
+          lastSoundCut = displayedCuts;
+          emitSparks(rd.cuts > 30 ? 9 : 6);
           audio.push({
             type: 'marimba',
-            pitch: 0.72 + (visSeams / Math.max(1, roundPlanes.length)) * 1.15,
+            pitch: 0.72 + (shaderUniforms.uPlaneCount.value / Math.max(1, roundPlanes.length)) * 1.15,
             gain: 0.58,
           });
         }
@@ -368,7 +444,7 @@
             if (p.group.position.y < p.halfH) {
               p.group.position.y = p.halfH;
               if (Math.abs(p.vy) > 1.2) {
-                p.vy = -p.vy * 0.28;
+                p.vy = -p.vy * 0.26;
                 if (p.bounces < 2) {
                   p.bounces++;
                   audio.push({ type: 'chop', pitch: 0.85 + rng() * 0.25, gain: 0.35 });
@@ -376,31 +452,50 @@
               } else {
                 p.vy = 0;
               }
-              p.vx *= 0.76; p.vz *= 0.76;
-              p.vrx *= 0.74; p.vry *= 0.74; p.vrz *= 0.74;
+              p.vx *= 0.82; p.vz *= 0.82;
+              p.vrx *= 0.76; p.vry *= 0.76; p.vrz *= 0.76;
             }
-            p.group.position.x = Math.max(-2.3, Math.min(2.3, p.group.position.x));
-            p.group.position.z = Math.max(-1.25, Math.min(1.25, p.group.position.z));
+            p.group.position.x = Math.max(-1.65, Math.min(1.65, p.group.position.x));
+            p.group.position.z = Math.max(-0.92, Math.min(0.92, p.group.position.z));
+          }
+          // Pairwise non-overlapping push-apart so sliced halves/wedges NEVER clip into each other on the board!
+          for (let i = 0; i < meshPieces.length; i++) {
+            for (let j = i + 1; j < meshPieces.length; j++) {
+              const a = meshPieces[i], b = meshPieces[j];
+              const dx = b.group.position.x - a.group.position.x;
+              const dz = b.group.position.z - a.group.position.z;
+              const dist = Math.hypot(dx, dz);
+              const minD = (a.radius + b.radius) * 0.78;
+              if (dist < minD) {
+                const nx = dist > 0.001 ? dx / dist : 1;
+                const nz = dist > 0.001 ? dz / dist : 0;
+                const push = (minD - dist) * 0.5;
+                a.group.position.x -= nx * push;
+                a.group.position.z -= nz * push;
+                b.group.position.x += nx * push;
+                b.group.position.z += nz * push;
+              }
+            }
           }
         } else if (instMesh) {
           for (let i = 0; i < voxels.length; i++) {
             const v = voxels[i];
-            v.vy -= 15.0 * sub;
+            v.vy -= 15.2 * sub;
             v.x += v.vx * sub;
             v.y += v.vy * sub;
             v.z += v.vz * sub;
 
-            const rPile = Math.hypot(v.x * 0.72, v.z * 0.95);
-            const moundH = Math.max(0, 1.08 * (1 - rPile / 2.25)) * ((i % 15) / 15);
+            const rPile = Math.hypot(v.x * 0.74, v.z * 0.94);
+            const moundH = Math.max(0, 1.16 * (1 - rPile / 2.25)) * ((i % 17) / 17);
             const floorY = v.halfY + moundH;
             if (v.y < floorY) {
               v.y = floorY;
-              v.vy = Math.abs(v.vy) > 0.8 ? -v.vy * 0.16 : 0;
-              v.vx *= 0.75; v.vz *= 0.75;
+              v.vy = Math.abs(v.vy) > 0.8 ? -v.vy * 0.14 : 0;
+              v.vx *= 0.74; v.vz *= 0.74;
               v.vrx *= 0.72; v.vry *= 0.72; v.vrz *= 0.72;
             }
-            v.x = Math.max(-2.45, Math.min(2.45, v.x));
-            v.z = Math.max(-1.35, Math.min(1.35, v.z));
+            v.x = Math.max(-2.4, Math.min(2.4, v.x));
+            v.z = Math.max(-1.28, Math.min(1.28, v.z));
             v.rx += v.vrx * sub; v.ry += v.vry * sub; v.rz += v.vrz * sub;
 
             dummy.position.set(v.x, v.y, v.z);
@@ -461,14 +556,14 @@
       ctx.shadowColor = 'rgba(0,0,0,0.72)';
       ctx.shadowBlur = 18;
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = rd.cuts <= 3 ? '#bef264' : '#ffffff';
       ctx.font = '900 84px Inter, system-ui, sans-serif';
-      ctx.fillText(`${rd.cuts.toLocaleString('tr-TR')} Kesim`, W / 2, 240);
+      ctx.fillText(`${rd.cuts.toLocaleString('tr-TR')} Kesim`, W / 2, 175);
 
       if (rd.cuts > 10 && !dropped) {
-        ctx.fillStyle = '#a7f3d0';
+        ctx.fillStyle = '#e2e8f0';
         ctx.font = '800 44px Inter, system-ui, sans-serif';
-        ctx.fillText(`${displayedCuts.toLocaleString('tr-TR')} / ${rd.cuts.toLocaleString('tr-TR')}`, W / 2, 326);
+        ctx.fillText(`${displayedCuts.toLocaleString('tr-TR')} / ${rd.cuts.toLocaleString('tr-TR')}`, W / 2, 252);
       }
 
       if (cfg && cfg.channelName) {

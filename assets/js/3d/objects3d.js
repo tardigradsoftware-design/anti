@@ -55,26 +55,31 @@
       id: 'avocado', name: 'Avokado (CC0 3D)', group: 'Gıda', sound: 'chop',
       url: 'assets/models/food_avocado_01/food_avocado_01_1k.gltf',
       targetSize: 2.7, lieFlat: true, rotY: 0.15,
+      // Poly Haven scan is an over-ripe near-black Hass; remap its luminance detail onto rich deep Hass forest greens (01_avocado_cuts.mp4)
+      recolor: { dark: 0x061804, mid: 0x143e10, light: 0x386e1e, roughness: 0.48 },
+      skinColor: 0x153e11,
       interiorType: 'avocado',
       sampleInterior(nx, ny, nz) {
         const r = Math.hypot(nx, ny, nz);
         const pit = Math.hypot((nx + 0.14) * 2.1, ny * 2.1, nz * 2.1);
-        if (pit < 0.72) return 0x734122;   // mahogany seed pit
-        if (r > 0.84) return 0x1a4718;     // Hass dark green skin
-        if (r > 0.68) return 0x6ba836;     // rich outer green flesh
-        return 0xe6f2a2;                   // creamy pale yellow-green flesh
+        if (pit < 0.72) return 0x7a4424;   // mahogany seed pit
+        if (r > 0.80) return 0x8fc24a;     // vivid outer green flesh
+        if (r > 0.62) return 0xc9e28a;     // transition
+        return 0xeaf3b4;                   // creamy pale yellow-green flesh
       },
     },
     {
       id: 'onion', name: 'Kırmızı Soğan (CC0 3D)', group: 'Gıda', sound: 'chop',
       url: 'assets/models/yellow_onion/yellow_onion_1k.gltf',
       targetSize: 2.35, lieFlat: false, rotY: 0,
-      tintColor: 0x9b2758, // rich red-purple onion skin over real photogrammetry normal/roughness
+      // Remap the yellow-onion scan onto glossy red-onion purples (keeps real veins/bumps from the scan)
+      recolor: { dark: 0x4a0d2a, mid: 0x8e2556, light: 0xd77aa6, roughness: 0.3 },
+      skinColor: 0x8a2252,
       interiorType: 'onion',
       sampleInterior(nx, ny, nz) {
         const r = Math.hypot(nx, nz, ny * 0.55);
-        if (r > 0.86) return 0x7c1c46;
-        return Math.sin(r * 34) > 0.25 ? 0x9e295d : 0xf6edf2;
+        if (r > 0.86) return 0x8e2556;
+        return Math.sin(r * 34) > 0.25 ? 0xa83a6c : 0xf6edf2;
       },
     },
     {
@@ -368,49 +373,178 @@
     });
   }
 
+  function seededRnd(seed) {
+    let s = seed >>> 0;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  // Light blonde beech / bamboo end-grain like the boards in 01_avocado_cuts.mp4 & 07_25k_cuts.mp4
+  // Texture spans the WHOLE board top (UVs are normalized 0..1 by the board builder), grain runs along U.
   function getWoodTexture() {
-    return makeCanvasTex('wood_oak_studio', 512, 512, (g, w, h) => {
-      g.fillStyle = '#dbb684';
+    return makeCanvasTex('wood_beech_studio_v2', 1024, 1024, (g, w, h) => {
+      const rnd = seededRnd(771);
+      g.fillStyle = '#d9a86a';
       g.fillRect(0, 0, w, h);
-      const planks = 7, ph = h / planks;
-      for (let p = 0; p < planks; p++) {
-        const shade = (p % 2 === 0 ? 7 : -6) + ((p * 17) % 9 - 4);
-        g.fillStyle = `rgb(${218 + shade}, ${181 + shade}, ${130 + shade})`;
-        g.fillRect(0, p * ph, w, ph);
-        g.fillStyle = 'rgba(110, 74, 38, 0.20)';
-        g.fillRect(0, p * ph, w, 2);
+      // Broad soft colour bands (glued strips)
+      for (let y = 0; y < h; ) {
+        const bh = 40 + rnd() * 90;
+        const t = rnd();
+        g.fillStyle = `rgba(${200 + t * 40 | 0}, ${148 + t * 34 | 0}, ${86 + t * 30 | 0}, 0.55)`;
+        g.fillRect(0, y, w, bh);
+        y += bh;
       }
-      for (let i = 0; i < 240; i++) {
-        const y = (i / 240) * h;
-        g.strokeStyle = i % 3 === 0 ? 'rgba(130, 88, 42, 0.13)' : 'rgba(255, 235, 200, 0.09)';
-        g.lineWidth = 1 + (i % 2);
+      // Fine long grain fibres
+      for (let i = 0; i < 1400; i++) {
+        const y = rnd() * h;
+        const dark = rnd() < 0.55;
+        g.strokeStyle = dark ? `rgba(120, 72, 28, ${0.05 + rnd() * 0.10})` : `rgba(255, 228, 180, ${0.05 + rnd() * 0.08})`;
+        g.lineWidth = 0.6 + rnd() * 1.6;
+        const x0 = rnd() * w * 0.3 - w * 0.1;
+        const len = w * (0.4 + rnd() * 0.9);
+        const amp = 0.6 + rnd() * 2.2;
+        const fr = 0.004 + rnd() * 0.01;
+        const ph = rnd() * 6.28;
         g.beginPath();
-        g.moveTo(0, y);
-        for (let x = 0; x <= w; x += 32) {
-          g.lineTo(x, y + Math.sin(x * 0.02 + i * 0.55) * 2.2);
-        }
+        g.moveTo(x0, y);
+        for (let x = x0; x <= x0 + len; x += 24) g.lineTo(x, y + Math.sin(x * fr + ph) * amp);
         g.stroke();
+      }
+      // A few tiny pores
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(110, 66, 24, ${0.08 + rnd() * 0.12})`;
+        g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 5, 1);
+      }
+    }, false);
+  }
+
+  function getBoardEdgeTexture() {
+    return makeCanvasTex('wood_beech_edge_v2', 512, 64, (g, w, h) => {
+      const rnd = seededRnd(91);
+      g.fillStyle = '#c98f4f';
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) {
+        g.strokeStyle = `rgba(110, 64, 22, ${0.06 + rnd() * 0.12})`;
+        g.lineWidth = 1;
+        const y = rnd() * h;
+        g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rnd() - 0.5) * 3); g.stroke();
       }
     }, true);
   }
 
+  // Dark green-black brick wall (01_avocado_cuts.mp4 backdrop)
   function getTileWallTexture() {
-    return makeCanvasTex('subway_tile_studio', 512, 512, (g, w, h) => {
-      g.fillStyle = '#15191d';
+    return makeCanvasTex('brick_wall_dark_v2', 1024, 1024, (g, w, h) => {
+      const rnd = seededRnd(4242);
+      g.fillStyle = '#0c100e';
       g.fillRect(0, 0, w, h);
-      const rows = 8, cols = 4, tw = w / cols, th = h / rows;
+      const rows = 14, cols = 5, tw = w / cols, th = h / rows;
       for (let r = 0; r < rows; r++) {
         const off = (r % 2) * (tw * 0.5);
         for (let c = -1; c <= cols; c++) {
           const x = c * tw + off, y = r * th;
-          const v = 28 + ((r * 7 + c * 13) & 7);
-          g.fillStyle = `rgb(${v}, ${v + 5}, ${v + 4})`;
-          g.fillRect(x + 3, y + 3, tw - 6, th - 6);
-          g.fillStyle = 'rgba(255,255,255,0.025)';
-          g.fillRect(x + 3, y + 3, tw - 6, 4);
+          const v = 22 + rnd() * 9;
+          g.fillStyle = `rgb(${v * 0.82 | 0}, ${v * 1.06 | 0}, ${v * 0.9 | 0})`;
+          g.fillRect(x + 5, y + 5, tw - 10, th - 10);
+          const gr = g.createLinearGradient(0, y + 5, 0, y + th - 5);
+          gr.addColorStop(0, 'rgba(255,255,255,0.035)');
+          gr.addColorStop(1, 'rgba(0,0,0,0.12)');
+          g.fillStyle = gr;
+          g.fillRect(x + 5, y + 5, tw - 10, th - 10);
         }
       }
     }, true);
+  }
+
+  function getCounterTexture() {
+    return makeCanvasTex('counter_speckle_v2', 512, 512, (g, w, h) => {
+      const rnd = seededRnd(5150);
+      g.fillStyle = '#4a4440';
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) {
+        const v = rnd();
+        g.fillStyle = v < 0.5 ? `rgba(20,18,16,${0.15 + rnd() * 0.25})` : `rgba(150,140,130,${0.06 + rnd() * 0.12})`;
+        g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+      }
+    }, true);
+  }
+
+  // Brushed-steel streaks for knife blades (anisotropic look along the blade length)
+  function getBrushedSteelTexture() {
+    return makeCanvasTex('brushed_steel_v1', 512, 128, (g, w, h) => {
+      const rnd = seededRnd(808);
+      const base = g.createLinearGradient(0, 0, 0, h);
+      base.addColorStop(0, '#c9ced4');
+      base.addColorStop(0.5, '#e4e8ec');
+      base.addColorStop(1, '#bfc5cc');
+      g.fillStyle = base;
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 600; i++) {
+        const y = rnd() * h;
+        g.strokeStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.05 + rnd() * 0.12})` : `rgba(90,98,108,${0.04 + rnd() * 0.08})`;
+        g.lineWidth = 0.5 + rnd();
+        g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rnd() - 0.5) * 1.5); g.stroke();
+      }
+    }, false);
+  }
+
+  function getVoidBackdropTexture(top, bottom) {
+    return makeCanvasTex('void_bg_' + top + '_' + bottom, 16, 512, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, top);
+      gr.addColorStop(1, bottom);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }, false);
+  }
+
+  // Remap a scanned albedo map's luminance onto a 3-stop palette (keeps every real pore/vein from the scan)
+  function recolorMapTexture(tex, pal) {
+    try {
+      const img = tex.image;
+      const W = img.width, H = img.height;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const id = g.getImageData(0, 0, W, H);
+      const d = id.data;
+      // luminance histogram -> 3%..97% percentile stretch
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < d.length; i += 4) hist[(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) | 0]++;
+      const total = d.length / 4;
+      let acc = 0, lo = 0, hi = 255;
+      for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc > total * 0.03) { lo = i; break; } }
+      acc = 0;
+      for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc > total * 0.03) { hi = i; break; } }
+      const span = Math.max(1, hi - lo);
+      const A = [(pal.dark >> 16) & 255, (pal.dark >> 8) & 255, pal.dark & 255];
+      const B = [(pal.mid >> 16) & 255, (pal.mid >> 8) & 255, pal.mid & 255];
+      const C = [(pal.light >> 16) & 255, (pal.light >> 8) & 255, pal.light & 255];
+      for (let i = 0; i < d.length; i += 4) {
+        let t = ((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) - lo) / span;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        let r, gg, b;
+        if (t < 0.5) {
+          const k = t / 0.5;
+          r = A[0] + (B[0] - A[0]) * k; gg = A[1] + (B[1] - A[1]) * k; b = A[2] + (B[2] - A[2]) * k;
+        } else {
+          const k = (t - 0.5) / 0.5;
+          r = B[0] + (C[0] - B[0]) * k; gg = B[1] + (C[1] - B[1]) * k; b = B[2] + (C[2] - B[2]) * k;
+        }
+        d[i] = r; d[i + 1] = gg; d[i + 2] = b;
+      }
+      g.putImageData(id, 0, 0);
+      const nt = new THREE.CanvasTexture(c);
+      nt.flipY = tex.flipY;
+      nt.encoding = tex.encoding;
+      nt.wrapS = tex.wrapS;
+      nt.wrapT = tex.wrapT;
+      nt.anisotropy = 4;
+      return nt;
+    } catch (e) {
+      console.warn('recolor failed', e);
+      return tex;
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -509,7 +643,7 @@
       } catch (_) {}
     }
 
-    const GX = 28, GY = 22, GZ = 24;
+    const GX = 64, GY = 48, GZ = 64;
     const minYMap = new Float32Array(GX * GZ).fill(Infinity);
     const maxYMap = new Float32Array(GX * GZ).fill(-Infinity);
     const surfCol = new Uint32Array(GX * GZ);
@@ -537,7 +671,16 @@
       return (r << 16) | (g << 8) | b;
     }
 
-    // Rasterize every triangle centroid + vertices into XZ column height envelope (super fast < 3ms!)
+    function splat(cell, py, pu, pv) {
+      if (py < minYMap[cell]) minYMap[cell] = py;
+      if (py > maxYMap[cell]) {
+        maxYMap[cell] = py;
+        surfCol[cell] = sampleTexHex(pu, pv);
+      }
+    }
+
+    // Exact 2D rasterization of every triangle onto XZ column centres (+ vertex splats for sliver triangles)
+    const cw = sx / GX, cd = sz / GZ;
     for (let t = 0; t < triCount; t++) {
       const i0 = t * 3, i1 = i0 + 1, i2 = i0 + 2;
       const x0 = pos.getX(i0), y0 = pos.getY(i0), z0 = pos.getZ(i0);
@@ -547,22 +690,30 @@
       const u1 = uv ? uv.getX(i1) : 0.5, v1 = uv ? uv.getY(i1) : 0.5;
       const u2 = uv ? uv.getX(i2) : 0.5, v2 = uv ? uv.getY(i2) : 0.5;
 
-      const pts = [
-        [x0, y0, z0, u0, v0],
-        [x1, y1, z1, u1, v1],
-        [x2, y2, z2, u2, v2],
-        [(x0 + x1 + x2) / 3, (y0 + y1 + y2) / 3, (z0 + z1 + z2) / 3, (u0 + u1 + u2) / 3, (v0 + v1 + v2) / 3],
-      ];
-      for (let p = 0; p < 4; p++) {
-        const [px, py, pz, pu, pv] = pts[p];
+      const ixA = Math.max(0, Math.floor((Math.min(x0, x1, x2) - minX) / cw - 0.5));
+      const ixB = Math.min(GX - 1, Math.ceil((Math.max(x0, x1, x2) - minX) / cw - 0.5));
+      const izA = Math.max(0, Math.floor((Math.min(z0, z1, z2) - minZ) / cd - 0.5));
+      const izB = Math.min(GZ - 1, Math.ceil((Math.max(z0, z1, z2) - minZ) / cd - 0.5));
+      const den = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+      if (Math.abs(den) > 1e-12) {
+        for (let iz = izA; iz <= izB; iz++) {
+          const pz = minZ + (iz + 0.5) * cd;
+          for (let ix = ixA; ix <= ixB; ix++) {
+            const px = minX + (ix + 0.5) * cw;
+            const a = ((z1 - z2) * (px - x2) + (x2 - x1) * (pz - z2)) / den;
+            const b = ((z2 - z0) * (px - x2) + (x0 - x2) * (pz - z2)) / den;
+            const c = 1 - a - b;
+            if (a < -1e-4 || b < -1e-4 || c < -1e-4) continue;
+            splat(iz * GX + ix, a * y0 + b * y1 + c * y2, a * u0 + b * u1 + c * u2, a * v0 + b * v1 + c * v2);
+          }
+        }
+      }
+      const vp = [[x0, y0, z0, u0, v0], [x1, y1, z1, u1, v1], [x2, y2, z2, u2, v2]];
+      for (let p = 0; p < 3; p++) {
+        const [px, py, pz, pu, pv] = vp[p];
         const ix = Math.max(0, Math.min(GX - 1, Math.floor(((px - minX) / sx) * GX)));
         const iz = Math.max(0, Math.min(GZ - 1, Math.floor(((pz - minZ) / sz) * GZ)));
-        const cell = iz * GX + ix;
-        if (py < minYMap[cell]) minYMap[cell] = py;
-        if (py > maxYMap[cell]) {
-          maxYMap[cell] = py;
-          surfCol[cell] = sampleTexHex(pu, pv);
-        }
+        splat(iz * GX + ix, py, pu, pv);
       }
     }
 
@@ -601,7 +752,7 @@
         if (ix < 0 || ix >= GX || iz < 0 || iz >= GZ) return false;
         const c = iz * GX + ix;
         if (minY2[c] > maxY2[c]) return false;
-        return y >= minY2[c] - 0.02 && y <= maxY2[c] + 0.02;
+        return y >= minY2[c] - 0.005 && y <= maxY2[c] + 0.005;
       },
       sampleColorWorld(x, y, z) {
         const ix = Math.max(0, Math.min(GX - 1, Math.floor(((x - minX) / sx) * GX)));
@@ -615,6 +766,19 @@
         const radialEdge = (Math.hypot(nx, nz) > 0.84) || nearTopBot;
         if (radialEdge && surfCol[c]) return surfCol[c];
         return objDef.sampleInterior(nx, ny, nz);
+      },
+      // Interior flesh colour only (never the skin) – used for the inner faces of diced cubes
+      sampleFleshWorld(x, y, z) {
+        const nx = ((x - minX) / sx) * 2 - 1;
+        const ny = ((y - minY) / sy) * 2 - 1;
+        const nz = ((z - minZ) / sz) * 2 - 1;
+        return objDef.sampleInterior(nx, ny, nz);
+      },
+      // Real scanned skin colour of the column (falls back to the object's skin colour)
+      sampleSkinWorld(x, z) {
+        const ix = Math.max(0, Math.min(GX - 1, Math.floor(((x - minX) / sx) * GX)));
+        const iz = Math.max(0, Math.min(GZ - 1, Math.floor(((z - minZ) / sz) * GZ)));
+        return objDef.skinColor || surfCol[iz * GX + ix] || 0x335522;
       },
       // Sample XZ bounds of a Z slice for building exact cross-section cap silhouette!
       getSliceContour(zWorld) {
@@ -707,11 +871,18 @@
             const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
             mats.forEach((m) => {
               if (!m) return;
-              if (objDef.tintColor) {
+              if (objDef.recolor && m.map && m.map.image && !m.userData.trdRecolored) {
+                m.map = recolorMapTexture(m.map, objDef.recolor);
+                m.color = new THREE.Color(0xffffff);
+                m.roughness = objDef.recolor.roughness ?? m.roughness;
+                if (m.roughnessMap) m.roughness = Math.min(1, (objDef.recolor.roughness ?? 0.5) * 1.25);
+                m.userData.trdRecolored = true;
+                m.needsUpdate = true;
+              } else if (objDef.tintColor) {
                 m.color = new THREE.Color(objDef.tintColor);
                 m.roughness = Math.min(m.roughness ?? 0.5, 0.34);
               }
-              m.envMapIntensity = 0.65;
+              m.envMapIntensity = 0.8;
             });
           }
         });
@@ -811,7 +982,7 @@
   // GLSL CUT-LINE SHADER INJECTORS (Razor-Sharp Cut Seams on Real .glb!)
   // ═══════════════════════════════════════════════════════════════════════
   function cloneMaterialWithGridCuts(baseMat, uniforms) {
-    const mat = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial({ color: 0x3b7a2a, roughness: 0.48 });
+    const mat = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial({ color: 0x2a6620, roughness: 0.42 });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
@@ -838,14 +1009,16 @@
           '#include <dithering_fragment>',
           `
           vec3 uvw = clamp((vCutPos - uBoxMin) / max(vec3(0.001), uBoxMax - uBoxMin), 0.0, 1.0);
-          float seam = 0.0;
+          float seamCore = 0.0;
+          float seamRim = 0.0;
           // X cuts sweep from right (1.0) to left (0.0)
           if (uCutsX > 0.5 && uTotalX > 0.5) {
             float tx = (1.0 - uvw.x) * (uTotalX + 1.0);
             float idx = floor(tx + 0.5);
             if (idx >= 1.0 && idx <= uCutsX) {
               float d = abs(tx - idx) / (uTotalX + 1.0);
-              seam = max(seam, 1.0 - smoothstep(uLineW * 0.45, uLineW * 1.15, d));
+              seamCore = max(seamCore, 1.0 - smoothstep(uLineW * 0.18, uLineW * 0.58, d));
+              seamRim  = max(seamRim,  1.0 - smoothstep(uLineW * 0.50, uLineW * 1.25, d));
             }
           }
           // Y cuts sweep from top (1.0) to bottom (0.0)
@@ -854,7 +1027,8 @@
             float idy = floor(ty + 0.5);
             if (idy >= 1.0 && idy <= uCutsY) {
               float d = abs(ty - idy) / (uTotalY + 1.0);
-              seam = max(seam, 1.0 - smoothstep(uLineW * 0.45, uLineW * 1.15, d));
+              seamCore = max(seamCore, 1.0 - smoothstep(uLineW * 0.18, uLineW * 0.58, d));
+              seamRim  = max(seamRim,  1.0 - smoothstep(uLineW * 0.50, uLineW * 1.25, d));
             }
           }
           // Z cuts sweep from front (1.0) to back (0.0)
@@ -863,20 +1037,23 @@
             float idz = floor(tz + 0.5);
             if (idz >= 1.0 && idz <= uCutsZ) {
               float d = abs(tz - idz) / (uTotalZ + 1.0);
-              seam = max(seam, 1.0 - smoothstep(uLineW * 0.45, uLineW * 1.15, d));
+              seamCore = max(seamCore, 1.0 - smoothstep(uLineW * 0.18, uLineW * 0.58, d));
+              seamRim  = max(seamRim,  1.0 - smoothstep(uLineW * 0.50, uLineW * 1.25, d));
             }
           }
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, uLineColor, seam * 0.88);
+          // Crisp recessed hairline incision: subtle inner-flesh edge + dark razor groove in center
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uLineColor, seamRim * 0.58);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.02, 0.03, 0.015), seamCore * 0.72);
           #include <dithering_fragment>`
         );
     };
-    mat.customProgramCacheKey = () => 'trd_grid_cuts_v1';
+    mat.customProgramCacheKey = () => 'trd_grid_cuts_v2';
     mat.needsUpdate = true;
     return mat;
   }
 
   function cloneMaterialWithPlaneCuts(baseMat, uniforms) {
-    const mat = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial({ color: 0x8b2252, roughness: 0.35 });
+    const mat = baseMat ? baseMat.clone() : new THREE.MeshStandardMaterial({ color: 0x8b2252, roughness: 0.32 });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
@@ -898,17 +1075,20 @@
           '#include <dithering_fragment>',
           `
           vec3 rel = vCutPos - uCenter;
-          float seam = 0.0;
+          float seamCore = 0.0;
+          float seamRim = 0.0;
           for (int i = 0; i < 48; i++) {
             if (i >= uPlaneCount) break;
             float d = abs(dot(rel, uPlanes[i].xyz) - uPlanes[i].w);
-            seam = max(seam, 1.0 - smoothstep(uLineW * 0.45, uLineW * 1.15, d));
+            seamCore = max(seamCore, 1.0 - smoothstep(uLineW * 0.16, uLineW * 0.45, d));
+            seamRim  = max(seamRim,  1.0 - smoothstep(uLineW * 0.42, uLineW * 1.15, d));
           }
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, uLineColor, seam * 0.92);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uLineColor, seamRim * 0.72);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.04, 0.01, 0.02), seamCore * 0.65);
           #include <dithering_fragment>`
         );
     };
-    mat.customProgramCacheKey = () => 'trd_plane_cuts_v1';
+    mat.customProgramCacheKey = () => 'trd_plane_cuts_v2';
     mat.needsUpdate = true;
     return mat;
   }
@@ -1153,23 +1333,100 @@
     return results;
   }
 
+  function createRoundedBoardMesh(bw, bd, bh, withSlot) {
+    const r = Math.min(0.26, bw * 0.05, bd * 0.08);
+    const hw = bw * 0.5, hd = bd * 0.5;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hd);
+    shape.lineTo(hw - r, -hd);
+    shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    shape.lineTo(hw, hd - r);
+    shape.quadraticCurveTo(hw, hd, hw - r, hd);
+    shape.lineTo(-hw + r, hd);
+    shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    shape.lineTo(-hw, -hd + r);
+    shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+    if (withSlot) {
+      const sx = hw - 0.36;
+      const sw = 0.085, sh = 0.36, sr = 0.06;
+      const hole = new THREE.Path();
+      hole.moveTo(sx - sw + sr, -sh);
+      hole.lineTo(sx + sw - sr, -sh);
+      hole.quadraticCurveTo(sx + sw, -sh, sx + sw, -sh + sr);
+      hole.lineTo(sx + sw, sh - sr);
+      hole.quadraticCurveTo(sx + sw, sh, sx + sw - sr, sh);
+      hole.lineTo(sx - sw + sr, sh);
+      hole.quadraticCurveTo(sx - sw, sh, sx - sw, sh - sr);
+      hole.lineTo(sx - sw, -sh + sr);
+      hole.quadraticCurveTo(sx - sw, -sh, sx - sw + sr, -sh);
+      shape.holes.push(hole);
+    }
+
+    const bevel = 0.032;
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.06, bh - bevel * 2),
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: 0.028,
+      bevelSegments: 3,
+      curveSegments: 10,
+    });
+    // Rotate flat onto XZ so top surface lies cleanly at Y = 0
+    geo.rotateX(-Math.PI / 2);
+    geo.computeBoundingBox();
+    geo.translate(0, -geo.boundingBox.max.y, 0);
+
+    // Normalize UVs across full board dimensions so wood grain runs cleanly along X
+    const pos = geo.attributes.position;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = (pos.getX(i) + hw) / bw;
+      uvs[i * 2 + 1] = (pos.getZ(i) + hd) / bd;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
+    const topMat = new THREE.MeshStandardMaterial({
+      map: getWoodTexture(),
+      roughness: 0.56,
+      metalness: 0.02,
+      envMapIntensity: 0.18,
+    });
+    const edgeMat = new THREE.MeshStandardMaterial({
+      map: getBoardEdgeTexture(),
+      roughness: 0.62,
+      metalness: 0.02,
+      envMapIntensity: 0.14,
+    });
+    const mesh = new THREE.Mesh(geo, [topMat, edgeMat]);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    return mesh;
+  }
+
   // ═══════════════════════════════════════════════════════════════════════
-  // STUDIO ENVIRONMENT + REALISTIC 3D CHEF KNIFE (Exact Canonical Orientation)
+  // STUDIO ENVIRONMENT + SLEEK RAZOR-THIN 3D CHEF KNIFE
   // ═══════════════════════════════════════════════════════════════════════
   function buildStudioEnvironment(scene, opts = {}) {
     const gl = getSharedRenderer();
     if (gl.envMap) scene.environment = gl.envMap;
-    scene.background = new THREE.Color(opts.bgColor || 0x171a1f);
-    scene.fog = new THREE.Fog(opts.bgColor || 0x171a1f, 16, 38);
 
-    const hemi = new THREE.HemisphereLight(0xfff6ea, 0x262c38, 0.55);
+    if (opts.voidGradient) {
+      scene.background = getVoidBackdropTexture(opts.voidGradient[0], opts.voidGradient[1]);
+      scene.fog = new THREE.Fog(opts.voidGradient[0], 11, 24);
+    } else {
+      scene.background = new THREE.Color(opts.bgColor || 0x101412);
+      scene.fog = new THREE.Fog(opts.bgColor || 0x101412, 18, 42);
+    }
+
+    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x20262b, 0.52);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff8ef, 1.6);
-    key.position.set(4.8, 10.2, 6.2);
+    const key = new THREE.DirectionalLight(0xfff7ec, 1.85);
+    key.position.set(opts.keyPos ? opts.keyPos[0] : -3.8, opts.keyPos ? opts.keyPos[1] : 9.8, opts.keyPos ? opts.keyPos[2] : 6.4);
     key.castShadow = true;
-    key.shadow.mapSize.width = 1024;
-    key.shadow.mapSize.height = 1024;
+    key.shadow.mapSize.width = 2048;
+    key.shadow.mapSize.height = 2048;
     key.shadow.camera.near = 2;
     key.shadow.camera.far = 28;
     const d = 5.4;
@@ -1177,127 +1434,162 @@
     key.shadow.camera.right = d;
     key.shadow.camera.top = d;
     key.shadow.camera.bottom = -d;
-    key.shadow.bias = -0.0006;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xa3c8ff, 0.55);
-    rim.position.set(-6, 5, -5);
+    const fill = new THREE.DirectionalLight(0xdbeafe, 0.42);
+    fill.position.set(6.5, 5.2, 4.0);
+    scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0xbcd6ff, 0.48);
+    rim.position.set(-5.0, 4.5, -6.0);
     scene.add(rim);
 
-    // Matte dark slate kitchen counter (low envMapIntensity keeps deep contrast!)
+    // Matte dark kitchen counter (speckled slate/stone matching 01_avocado_cuts.mp4)
+    const counterTex = getCounterTexture();
+    counterTex.repeat.set(8, 8);
     const counter = new THREE.Mesh(
-      new THREE.PlaneGeometry(32, 32),
-      new THREE.MeshStandardMaterial({ color: 0x1e2127, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.08 })
+      new THREE.PlaneGeometry(34, 34),
+      opts.voidGradient
+        ? new THREE.MeshStandardMaterial({ color: 0x221928, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.05 })
+        : new THREE.MeshStandardMaterial({ map: counterTex, color: 0x76706b, roughness: 0.86, metalness: 0.03, envMapIntensity: 0.10 })
     );
     counter.rotation.x = -Math.PI / 2;
-    counter.position.y = -0.24;
+    counter.position.y = -(opts.boardH || 0.22);
     counter.receiveShadow = true;
     scene.add(counter);
 
-    // Subtle dark subway tile kitchen backdrop
+    // Dark green-black brick kitchen backdrop (01_avocado_cuts.mp4)
     if (opts.withWall !== false) {
+      const wallTex = getTileWallTexture();
+      wallTex.repeat.set(3.2, 2.2);
       const wall = new THREE.Mesh(
-        new THREE.PlaneGeometry(24, 18),
-        new THREE.MeshStandardMaterial({ map: getTileWallTexture(), roughness: 0.78, metalness: 0.04, envMapIntensity: 0.14 })
+        new THREE.PlaneGeometry(26, 18),
+        new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.82, metalness: 0.03, envMapIntensity: 0.12 })
       );
       wall.position.set(0, 6.2, -5.8);
       scene.add(wall);
     }
 
-    // Cutting Board Container (warm rich oak cutting board!)
+    // Beveled Rounded Blonde-Beech Cutting Board
     const boardGroup = new THREE.Group();
-    if (cuttingBoardAsset && opts.useRealBoard !== false) {
+    if (cuttingBoardAsset && opts.useRealBoard === true) {
       boardGroup.add(cuttingBoardAsset.clone(true));
     } else {
-      const woodTex = getWoodTexture();
       const bw = opts.boardW || 6.0;
       const bd = opts.boardD || 3.9;
-      const bh = 0.22;
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(bw, bh, bd),
-        new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.58, metalness: 0.02, envMapIntensity: 0.16 })
-      );
-      board.position.y = -bh * 0.5;
-      board.receiveShadow = true;
-      board.castShadow = true;
+      const bh = opts.boardH || 0.22;
+      const board = createRoundedBoardMesh(bw, bd, bh, opts.boardSlot !== false);
       boardGroup.add(board);
-      const slot = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, bh + 0.01, 0.92),
-        new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.92, envMapIntensity: 0.05 })
-      );
-      slot.position.set(bw * 0.5 - 0.42, -bh * 0.5, 0);
-      boardGroup.add(slot);
     }
     scene.add(boardGroup);
     return { boardGroup, key };
   }
 
-  // Canonical 3D Chef Knife:
-  // - Cutting edge lies along X at Y = 0 (blade faces DOWN toward -Y!)
-  // - Blade spans X = -2.2 (heel/bolster) to X = +2.6 (pointed tip)
-  // - Walnut riveted handle spans X = -2.2 to X = -4.0
-  // - Blade spine is at +Y (+0.66 height), thin thickness along Z (0.036)
-  function createChefKnife() {
+  // Canonical Sleek Razor-Thin 3D Chef Knife:
+  // - Cutting edge lies strictly on Y = 0 along X (blade edge faces -Y!)
+  // - Blade center lies strictly on Z = 0 (thickness only 0.012 along Z!)
+  // - Long slim brushed-steel blade spans X = -3.1 (heel) to X = +2.85 (tapered tip)
+  // - Compact slim dark handle spans X = -3.15 to -4.25 (mostly stays off-frame so the sleek steel blade is the star!)
+  function createChefKnife(opts = {}) {
     const g = new THREE.Group();
+    const isGhost = !!opts.ghost;
+    const bladeLenL = opts.bladeLenL ?? 3.1;
+    const bladeLenR = opts.bladeLenR ?? 2.85;
+    const bladeH = opts.bladeH ?? 0.42;
+
     const shape = new THREE.Shape();
-    shape.moveTo(-2.2, 0.0);
-    shape.lineTo(1.6, 0.0);
-    shape.quadraticCurveTo(2.35, 0.05, 2.75, 0.48);
-    shape.lineTo(2.75, 0.56);
-    shape.lineTo(-2.2, 0.66);
+    shape.moveTo(-bladeLenL, 0.0);
+    shape.lineTo(bladeLenR - 0.95, 0.0);
+    shape.quadraticCurveTo(bladeLenR - 0.25, 0.03, bladeLenR, bladeH * 0.72);
+    shape.lineTo(bladeLenR, bladeH * 0.84);
+    shape.lineTo(-bladeLenL, bladeH);
     shape.closePath();
 
     const bladeGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.032,
-      bevelEnabled: true,
-      bevelThickness: 0.010,
-      bevelSize: 0.008,
+      depth: 0.012,
+      bevelEnabled: !isGhost,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
       bevelSegments: 2,
+      curveSegments: 12,
     });
-    bladeGeo.translate(0, 0, -0.016);
+    bladeGeo.translate(0, 0, -0.006);
+
+    // Map UVs cleanly along blade length & height for brushed-steel sheen
+    const pos = bladeGeo.attributes.position;
+    const uvs = new Float32Array(pos.count * 2);
+    const spanX = bladeLenL + bladeLenR;
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = (pos.getX(i) + bladeLenL) / spanX;
+      uvs[i * 2 + 1] = pos.getY(i) / bladeH;
+    }
+    bladeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
     const bladeMat = new THREE.MeshStandardMaterial({
-      color: 0xe8eff6,
-      metalness: 0.94,
-      roughness: 0.16,
+      map: isGhost ? null : getBrushedSteelTexture(),
+      color: isGhost ? 0xe5ecf4 : 0xf2f6fa,
+      metalness: isGhost ? 0.55 : 0.92,
+      roughness: isGhost ? 0.35 : 0.18,
+      envMapIntensity: isGhost ? 0.6 : 1.15,
+      transparent: isGhost,
+      opacity: isGhost ? (opts.opacity ?? 0.18) : 1.0,
+      depthWrite: !isGhost,
     });
     const blade = new THREE.Mesh(bladeGeo, bladeMat);
-    blade.castShadow = true;
+    blade.castShadow = !isGhost;
     g.add(blade);
 
-    // Honed razor cutting edge strip
-    const edge = new THREE.Mesh(
-      new THREE.BoxGeometry(4.2, 0.028, 0.042),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.98, roughness: 0.05 })
-    );
-    edge.position.set(-0.1, 0.014, 0);
-    g.add(edge);
+    if (!isGhost) {
+      // Razor-honed mirror bevel edge right along Y = 0
+      const edge = new THREE.Mesh(
+        new THREE.BoxGeometry(spanX - 0.95, 0.016, 0.015),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.98, roughness: 0.05, envMapIntensity: 1.4 })
+      );
+      edge.position.set((-bladeLenL + bladeLenR - 0.95) * 0.5, 0.008, 0);
+      g.add(edge);
+    }
 
-    // Steel bolster
-    const bolster = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.54, 0.13),
-      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.22 })
-    );
-    bolster.position.set(-2.28, 0.38, 0);
-    g.add(bolster);
+    if (!opts.bladeOnly) {
+      // Minimal slim bolster & compact dark ergonomic handle (never chunky!)
+      const hMat = new THREE.MeshStandardMaterial({
+        color: 0x261a14,
+        roughness: 0.52,
+        metalness: 0.08,
+        transparent: isGhost,
+        opacity: isGhost ? (opts.opacity ?? 0.14) : 1.0,
+        depthWrite: !isGhost,
+      });
+      const bolster = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, bladeH * 0.62, 0.045),
+        new THREE.MeshStandardMaterial({
+          color: 0xcbd5e1,
+          metalness: 0.90,
+          roughness: 0.22,
+          transparent: isGhost,
+          opacity: isGhost ? (opts.opacity ?? 0.14) : 1.0,
+          depthWrite: !isGhost,
+        })
+      );
+      bolster.position.set(-bladeLenL - 0.05, bladeH * 0.68, 0);
+      g.add(bolster);
 
-    // Ergonomic dark walnut handle
-    const handle = new THREE.Mesh(
-      new THREE.BoxGeometry(1.65, 0.34, 0.17),
-      new THREE.MeshStandardMaterial({ color: 0x3b2316, roughness: 0.55, metalness: 0.06 })
-    );
-    handle.position.set(-3.16, 0.43, 0);
-    handle.castShadow = true;
-    g.add(handle);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.19, 0.072), hMat);
+      handle.position.set(-bladeLenL - 0.62, bladeH * 0.72, 0);
+      handle.castShadow = !isGhost;
+      g.add(handle);
 
-    // 3 Brass rivets
-    const rivetGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.19, 12);
-    rivetGeo.rotateX(Math.PI / 2);
-    const rivetMat = new THREE.MeshStandardMaterial({ color: 0xdfb86e, metalness: 0.88, roughness: 0.22 });
-    for (const rx of [-2.72, -3.16, -3.60]) {
-      const rv = new THREE.Mesh(rivetGeo, rivetMat);
-      rv.position.set(rx, 0.43, 0);
-      g.add(rv);
+      if (!isGhost) {
+        const rivetGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.082, 10);
+        rivetGeo.rotateX(Math.PI / 2);
+        const rivetMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, metalness: 0.88, roughness: 0.24 });
+        for (const rx of [-bladeLenL - 0.34, -bladeLenL - 0.64, -bladeLenL - 0.94]) {
+          const rv = new THREE.Mesh(rivetGeo, rivetMat);
+          rv.position.set(rx, bladeH * 0.72, 0);
+          g.add(rv);
+        }
+      }
     }
     return g;
   }
