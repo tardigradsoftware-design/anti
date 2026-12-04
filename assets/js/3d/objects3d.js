@@ -1594,11 +1594,21 @@
     return g;
   }
 
+  function setRenderSize(w, h) {
+    if (!sharedGL) return;
+    if (sharedGL.canvas.width !== w || sharedGL.canvas.height !== h) {
+      sharedGL.canvas.width = w;
+      sharedGL.canvas.height = h;
+      sharedGL.renderer.setSize(w, h, false);
+    }
+  }
+
   window.TRD = window.TRD || {};
   window.TRD.THREE_STUDIO = {
     OBJECTS_3D,
     getObject3D(id) { return OBJECT_MAP[id] || OBJECTS_3D[0]; },
     getSharedRenderer,
+    setRenderSize,
     buildStudioEnvironment,
     createChefKnife,
     getInteriorTexture,

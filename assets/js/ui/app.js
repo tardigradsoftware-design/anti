@@ -390,12 +390,20 @@
     $('btn-export-start').onclick = runExport;
   }
 
+  function updateExportSpecText() {
+    const q = $('sel-export-quality') ? $('sel-export-quality').value : 'fast';
+    const p = (window.TRD.exporter && window.TRD.exporter.PRESETS && window.TRD.exporter.PRESETS[q])
+      || { label: '720 × 1280 · 30 FPS (Hızlı)' };
+    $('export-meta-spec').textContent = `Format: ${p.label} · MP4 + Ses · Seed #${engine.seed}`;
+  }
+
   function openExportModal() {
     const m = engine.machineDef;
     $('export-meta-machine').textContent = `Oyun: ${m.name}`;
-    $('export-meta-spec').textContent = `Format: 1080 × 1920 · 60 FPS · MP4 + Ses · Seed #${engine.seed}`;
+    updateExportSpecText();
+    if ($('sel-export-quality')) $('sel-export-quality').onchange = updateExportSpecText;
     $('export-progress-fill').style.width = '0%';
-    $('export-phase').textContent = 'Hazır — videoyu izlemeden bile doğrudan baştan sona HD MP4 indirir.';
+    $('export-phase').textContent = 'Hazır — videoyu izlemeden bile doğrudan baştan sona MP4 indirir.';
     $('export-pct').textContent = '0%';
     $('btn-export-start').disabled = false;
     $('btn-export-start').textContent = 'MP4 Oluştur ve İndir';
@@ -419,6 +427,7 @@
 
     exportAbort = new AbortController();
     const maxDuration = Number($('sel-export-dur').value) || 32;
+    const quality = $('sel-export-quality') ? $('sel-export-quality').value : 'fast';
 
     try {
       const res = await window.TRD.exporter.exportVideo({
@@ -426,6 +435,7 @@
         config: Object.assign({}, engine.config),
         seed: engine.seed,
         maxDuration,
+        quality,
         signal: exportAbort.signal,
         onProgress: ({ pct, phase }) => {
           $('export-progress-fill').style.width = `${pct}%`;
@@ -434,7 +444,7 @@
         },
       });
 
-      const fname = `${engine.machineDef.id}_seed${engine.seed}_1080x1920.${res.ext}`;
+      const fname = `${engine.machineDef.id}_seed${engine.seed}_${res.width || 720}x${res.height || 1280}.${res.ext}`;
       window.TRD.exporter.triggerDownload(res.blob, fname);
 
       $('export-progress-fill').style.width = '100%';
