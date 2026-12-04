@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yörünge Savaşı — RainbowASMR001</title>
+  <link rel="stylesheet" href="../shared/ui.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header id="top-nav" class="top-nav"></header>
+
+  <div class="studio-shell">
+    <main class="stage-col">
+      <div class="preview-box">
+        <canvas id="stage-canvas"></canvas>
+        <div id="export-overlay" class="export-overlay hidden">
+          <div style="font-weight:800;font-size:15px">⚡ MP4 Dışa Aktarılıyor...</div>
+          <div class="prog-track"><div id="export-bar" class="prog-fill"></div></div>
+          <div id="export-msg" style="font-size:12px;color:#cbd5e1">Hazırlanıyor...</div>
+        </div>
+      </div>
+      <div class="stage-footer"><span id="status-msg" class="status-msg">⚔️ Yörünge Savaşı hazır</span></div>
+    </main>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-game">⚔️ Arena Ayarları</button>
+        <button class="tab-btn" data-tab="tab-brand">🎨 Marka &amp; Reklam</button>
+      </div>
+      <div id="tab-game" class="tab-pane">
+        <div class="sec">
+          <div class="btn-row">
+            <button id="btn-play" class="btn btn-primary">▶ Savaşı Başlat</button>
+            <button id="btn-reset" class="btn">↺ Sıfırla</button>
+          </div>
+          <button id="btn-export" class="btn btn-export">⚡ Oynatmadan Hızlı MP4 İndir</button>
+        </div>
+        <div class="sec grid-2">
+          <div class="field"><label>Savaşçı Sayısı</label>
+            <select id="fight-n"><option value="2">2 (Düello)</option><option value="4" selected>4 (Klasik)</option><option value="8">8 (Kaos)</option></select>
+          </div>
+          <div class="field"><label>Can (HP)</label>
+            <select id="hp-n"><option value="3">3 Can</option><option value="5" selected>5 Can</option><option value="8">8 Can</option></select>
+          </div>
+          <div class="field"><label>Savaşçı Stili</label>
+            <select id="style-sel"><option value="flags" selected>🌍 Bayraklar</option><option value="fruits">🍉 Meyveler</option><option value="neon">⚡ Neon</option></select>
+          </div>
+          <div class="field"><label>Hız</label>
+            <select id="spd-sel"><option value="0.85">0.85x</option><option value="1" selected>1x</option><option value="1.35">1.35x</option></select>
+          </div>
+        </div>
+      </div>
+      <div id="tab-brand" class="tab-pane hidden"></div>
+    </aside>
+  </div>
+
+  <script src="../shared/brand.js"></script>
+  <script src="../shared/audio.js"></script>
+  <script src="../shared/exporter.js"></script>
+  <script src="../shared/studio-shell.js"></script>
+  <script>
+  (() => {
+    const FLAGS = ['🇹🇷','🇧🇷','🇯🇵','🇩🇪','🇫🇷','🇪🇸','🇮🇹','🇺🇸'];
+    const FRUITS = ['🍉','🍓','🥑','🍊','🍋','🥝','🍎','🍍'];
+
+    const canvas = document.getElementById('stage-canvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status-msg');
+    const shell = RS.initStudioShell({ title: 'Yörünge Savaşı', icon: '⚔️' });
+
+    const st = { count: 4, maxHp: 5, style: 'flags', speed: 1, playing: false, exporting: false, t: 0, fighters: [], sparks: [], winner: null, endHold: 0 };
+
+    function resetSim(start = false) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52, arenaR = Math.min(W * 0.42, H * 0.30);
+      const pal = RS.getPalette();
+      st.t = 0; st.sparks = []; st.winner = null; st.endHold = 0; st.fighters = [];
+
+      for (let i = 0; i < st.count; i++) {
+        const a = (i / st.count) * Math.PI * 2;
+        const em = st.style === 'flags' ? FLAGS[i % FLAGS.length] : st.style === 'fruits' ? FRUITS[i % FRUITS.length] : '';
+        st.fighters.push({
+          x: cx + Math.cos(a) * arenaR * 0.52, y: cy + Math.sin(a) * arenaR * 0.52,
+          vx: Math.cos(a + 1.2) * 260 * sc, vy: Math.sin(a + 1.2) * 260 * sc,
+          r: 30 * sc, hp: st.maxHp, maxHp: st.maxHp,
+          col: pal[i % pal.length], emoji: em, name: em || `#${i + 1}`,
+          bladeAng: Math.random() * 6.28, bladeSpd: (3.6 + (i % 3) * 0.5) * (i % 2 === 0 ? 1 : -1),
+          invuln: 0, alive: true,
+        });
+      }
+      st.playing = start;
+      document.getElementById('btn-play').textContent = start ? '⏸ Duraklat' : '▶ Savaşı Başlat';
+    }
+
+    function stepSim(dt, simT, emitSfx) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52, arenaR = Math.min(W * 0.42, H * 0.30);
+      const sDt = dt * st.speed;
+      st.t += sDt;
+
+      const alive = st.fighters.filter(f => f.alive);
+      if (alive.length <= 1) {
+        if (!st.winner && alive.length === 1) { st.winner = alive[0]; emitSfx({ type: 'win', t: simT }); }
+        st.endHold += sDt;
+        if (st.endHold >= 2.0) {
+          st.playing = false; document.getElementById('btn-play').textContent = '▶ Savaşı Başlat';
+          return true;
+        }
+      }
+
+      for (const f of alive) {
+        if (f.invuln > 0) f.invuln -= sDt;
+        f.bladeAng += f.bladeSpd * sDt;
+        f.x += f.vx * sDt; f.y += f.vy * sDt;
+
+        // Keep lively speed
+        const spd = Math.hypot(f.vx, f.vy) || 1;
+        const targetSpd = 290 * sc;
+        f.vx += (f.vx / spd) * (targetSpd - spd) * sDt * 2;
+        f.vy += (f.vy / spd) * (targetSpd - spd) * sDt * 2;
+
+        // Arena bounce
+        const dx = f.x - cx, dy = f.y - cy, d = Math.hypot(dx, dy) || 1;
+        if (d + f.r > arenaR) {
+          const nx = dx / d, ny = dy / d;
+          f.x = cx + nx * (arenaR - f.r); f.y = cy + ny * (arenaR - f.r);
+          const vn = f.vx * nx + f.vy * ny;
+          if (vn > 0) { f.vx -= 2 * vn * nx; f.vy -= 2 * vn * ny; }
+        }
+      }
+
+      // Blade hits & body collisions
+      for (let i = 0; i < alive.length; i++) {
+        const a = alive[i];
+        const bx = a.x + Math.cos(a.bladeAng) * (a.r + 22 * sc);
+        const by = a.y + Math.sin(a.bladeAng) * (a.r + 22 * sc);
+
+        for (let j = 0; j < alive.length; j++) {
+          if (i === j) continue;
+          const b = alive[j];
+          // Check a's blade hitting b's body
+          if (b.invuln <= 0 && Math.hypot(bx - b.x, by - b.y) < b.r + 12 * sc) {
+            b.hp--; b.invuln = 0.45;
+            const ang = Math.atan2(b.y - a.y, b.x - a.x);
+            b.vx = Math.cos(ang) * 380 * sc; b.vy = Math.sin(ang) * 380 * sc;
+            emitSfx({ type: 'clash', t: simT, minGap: 0.06 });
+            for (let k = 0; k < 14; k++) {
+              const pa = Math.random() * 6.28;
+              st.sparks.push({ x: bx, y: by, vx: Math.cos(pa)*220*sc, vy: Math.sin(pa)*220*sc, col: b.col, life: 0.45 });
+            }
+            if (b.hp <= 0) {
+              b.alive = false;
+              emitSfx({ type: 'shatter', t: simT });
+              for (let k = 0; k < 28; k++) {
+                const pa = Math.random() * 6.28;
+                st.sparks.push({ x: b.x, y: b.y, vx: Math.cos(pa)*(150+Math.random()*250)*sc, vy: Math.sin(pa)*(150+Math.random()*250)*sc, col: b.col, life: 0.7 });
+              }
+            }
+          }
+        }
+      }
+
+      for (let i = st.sparks.length - 1; i >= 0; i--) {
+        const p = st.sparks[i]; p.x += p.vx * sDt; p.y += p.vy * sDt; p.life -= sDt;
+        if (p.life <= 0) st.sparks.splice(i, 1);
+      }
+      return false;
+    }
+
+    function render(nowSec = 0) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52, arenaR = Math.min(W * 0.42, H * 0.30);
+      RS.drawBackground(ctx, W, H, nowSec);
+
+      // Arena ring
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, arenaR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fill();
+      ctx.lineWidth = 7 * sc; ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.stroke();
+      ctx.restore();
+
+      for (const p of st.sparks) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 0.6);
+        ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      for (const f of st.fighters) {
+        if (!f.alive) continue;
+        // Orbiting blade
+        ctx.save();
+        ctx.translate(f.x, f.y); ctx.rotate(f.bladeAng);
+        ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = f.col; ctx.shadowBlur = 10 * sc;
+        ctx.beginPath();
+        ctx.moveTo(f.r - 2 * sc, -6 * sc); ctx.lineTo(f.r + 30 * sc, 0); ctx.lineTo(f.r - 2 * sc, 6 * sc);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // Body
+        ctx.save();
+        ctx.fillStyle = f.invuln > 0.25 ? '#ffffff' : f.col;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 3.5 * sc; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        if (f.emoji) {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `${Math.round(f.r * 1.15)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+          ctx.fillText(f.emoji, f.x, f.y + 1);
+        }
+        // HP dots below fighter
+        const bw = f.maxHp * 10 * sc;
+        for (let k = 0; k < f.maxHp; k++) {
+          ctx.fillStyle = k < f.hp ? '#4ade80' : 'rgba(255,255,255,0.18)';
+          ctx.fillRect(f.x - bw / 2 + k * 10 * sc, f.y + f.r + 8 * sc, 7 * sc, 5 * sc);
+        }
+        ctx.restore();
+      }
+
+      const isTr = RS.cfg.lang === 'tr';
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.round(42*sc)}px Inter, system-ui, sans-serif`;
+      ctx.fillText(st.winner ? `🏆 ${st.winner.name} ${isTr ? 'KAZANDI!' : 'WINS!'}` : (isTr ? 'SON KALAN KAZANIR' : 'LAST ONE STANDING'), W / 2, H * 0.12);
+      ctx.restore();
+
+      RS.drawBrandAndAd(ctx, W, H);
+    }
+
+    document.getElementById('fight-n').onchange = e => { st.count = Number(e.target.value); resetSim(false); };
+    document.getElementById('hp-n').onchange = e => { st.maxHp = Number(e.target.value); resetSim(false); };
+    document.getElementById('style-sel').onchange = e => { st.style = e.target.value; resetSim(false); };
+    document.getElementById('spd-sel').onchange = e => st.speed = Number(e.target.value);
+    document.getElementById('btn-play').onclick = () => {
+      RS.audio.ensure();
+      if (st.playing) { st.playing = false; document.getElementById('btn-play').textContent = '▶ Devam'; }
+      else if (st.winner) resetSim(true);
+      else { st.playing = true; document.getElementById('btn-play').textContent = '⏸ Duraklat'; }
+    };
+    document.getElementById('btn-reset').onclick = () => resetSim(false);
+
+    document.getElementById('btn-export').onclick = async () => {
+      if (st.exporting) return;
+      st.exporting = true; st.playing = false;
+      shell.showExport(true, 2, 'MP4 hazırlanıyor...');
+      try {
+        const res = await RS.exportFastMp4({
+          canvas, fps: 30, estSec: 20, maxDurationSec: 50,
+          fileName: `orbit_brawl_${st.count}.mp4`,
+          onProgress: (p, m) => shell.showExport(true, p, m),
+          setup: () => resetSim(true),
+          step: (dt, t, emit) => stepSim(dt, t, emit),
+          render: () => render(st.t),
+        });
+        statusEl.textContent = `✅ İndirildi (${res.sizeMB} MB · ${res.sec}s)`;
+      } catch (e) { statusEl.textContent = '⚠️ Hata: ' + e.message; }
+      finally { st.exporting = false; shell.showExport(false); resetSim(false); }
+    };
+
+    resetSim(false);
+    let prev = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (st.exporting) return;
+      const dt = Math.min(0.04, (now - prev) / 1000); prev = now;
+      if (st.playing) stepSim(dt, now / 1000, ev => RS.audio.play(ev));
+      render(now / 1000);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
