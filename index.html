@@ -127,11 +127,46 @@
             <p id="info-desc"></p>
           </div>
 
-          <!-- Contextual Picker for 3D Slicing Games (12 Shared Models: Food + Slipper, Soap, Mug, Glass...) -->
+          <!-- Contextual Pickers for 3D Slicing Studio (20 Shared Models · 6 Themes · 5 Knives · 4 Durations) -->
           <label id="wrap-object-3d" class="field" style="display:none;">
-            <span class="field-head"><span>3D Nesne (12 Ortak Model)</span></span>
+            <span class="field-head"><span>3D Nesne (20 Ortak Model)</span></span>
             <select id="sel-object-3d" class="select-input"></select>
           </label>
+
+          <div id="wrap-studio-3d-opts" style="display:none; flex-direction:column; gap:10px;">
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Stüdyo Teması</span></span>
+                <select id="sel-studio-theme" class="select-input">
+                  <option value="rustic-kitchen">Rustik Mutfak (Referans)</option>
+                  <option value="white-marble">Beyaz Mermer</option>
+                  <option value="chef-noir">Chef Noir (Siyah)</option>
+                  <option value="pastel-candy">Pastel Şeker</option>
+                  <option value="hinoki-zen">Hinoki Zen</option>
+                  <option value="neon-night">Neon Gece</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Bıçak Stili</span></span>
+                <select id="sel-knife-style" class="select-input">
+                  <option value="chef">Şef Bıçağı</option>
+                  <option value="cleaver">Satır (Cleaver)</option>
+                  <option value="santoku">Japon Santoku</option>
+                  <option value="yanagiba">Suşi (Yanagiba)</option>
+                  <option value="ceramic">Mat Seramik</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-head"><span>Tur Programı (SKILL.md)</span></span>
+              <select id="sel-cut-duration" class="select-input">
+                <option value="30s">30 sn — 3 Tur (10 / 100 / 1.000)</option>
+                <option value="40s" selected>40 sn — 4 Tur (10 / 50 / 250 / 1.000)</option>
+                <option value="60s">60 sn — 5 Tur (10 / 50 / 100 / 500 / 1.000)</option>
+                <option value="80s">80 sn — 6 Tur (10 → 1.000 Tam Referans)</option>
+              </select>
+            </label>
+          </div>
 
           <!-- Contextual Picker for Pixel Guess Game -->
           <label id="wrap-pixel-subject" class="field" style="display:none;">

@@ -32,33 +32,65 @@
     const variant = ev.variant ?? 0.5;
     const t = Math.max(0.001, time);
 
-    // 1. Crisp 3D Chef Knife Chop on Wood Cutting Board
+    // 1. Dry ASMR Chef Knife Chop (wood thock + material crunch + 1.2kHz & 1.6kHz steel ring partials)
     if (ev.type === 'chop') {
-      // Woody thock on cutting board
+      const mat = ev.material || 'crisp'; // crunchy | crisp | soft | juicy
+      // Short dry wood thock on cutting board
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'triangle';
-      const f = 155 + variant * 65 + (ev.pitchBoost || 0) * 120;
-      osc.frequency.setValueAtTime(f * 1.45, t);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.036);
-      g.gain.setValueAtTime(0.32 * intensity, t);
+      const f = 142 + variant * 48 + (ev.pitchBoost || 0) * 60;
+      osc.frequency.setValueAtTime(f * 1.4, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.48, t + 0.032);
+      g.gain.setValueAtTime(0.30 * intensity, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
       osc.connect(g).connect(dest);
       osc.start(t);
       osc.stop(t + 0.046);
 
-      // Crisp slicing blade-through-flesh transient
+      // Material-matched food crunch transient
+      const crunchFreq = mat === 'crunchy' ? 3200 : mat === 'juicy' ? 2100 : mat === 'soft' ? 1400 : 2700;
+      const crunchDur = mat === 'crunchy' ? 0.055 : mat === 'juicy' ? 0.062 : 0.042;
       const src = ctx.createBufferSource();
-      src.buffer = makeNoiseBuffer(ctx, 0.045, 2.2);
+      src.buffer = makeNoiseBuffer(ctx, crunchDur, mat === 'soft' ? 2.8 : 1.9);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 2600 + variant * 1800;
-      bp.Q.value = 1.4;
+      bp.frequency.value = crunchFreq + variant * 900;
+      bp.Q.value = mat === 'crunchy' ? 1.1 : 1.6;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.24 * intensity, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.044);
+      ng.gain.setValueAtTime((mat === 'soft' ? 0.14 : 0.24) * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + crunchDur);
       src.connect(bp).connect(ng).connect(dest);
       src.start(t);
+
+      // Faint steel ring partials (~1.2 kHz and ~1.6 kHz, decaying in ~0.14 s)
+      for (const [freq, amp] of [[1210, 0.036], [1615, 0.026]]) {
+        const sOsc = ctx.createOscillator();
+        const sg = ctx.createGain();
+        sOsc.type = 'sine';
+        sOsc.frequency.setValueAtTime(freq + variant * 35, t);
+        sg.gain.setValueAtTime(amp * intensity, t);
+        sg.gain.exponentialRampToValueAtTime(0.0005, t + 0.14);
+        sOsc.connect(sg).connect(dest);
+        sOsc.start(t);
+        sOsc.stop(t + 0.145);
+      }
+      return;
+    }
+
+    // 1b. Light wooden patter when diced cubes tumble onto the board in Axis 3
+    if (ev.type === 'patter') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const f = 260 + variant * 220;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.022);
+      g.gain.setValueAtTime(0.11 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.028);
       return;
     }
 

@@ -1,57 +1,92 @@
-// Kategori: 3D Kesim Stüdyosu — 3D Küp Doğrama (10 → 1.000 Kesim · Exact 3-Axis Knife-to-Seam Sync + Motion-Blur Trails!)
+// Kategori: 3D Kesim Stüdyosu — 3D Küp Doğrama (SKILL.md + reference-analysis.md Tam Uyumlu!)
+// 6 Fazlı Sessiz Beklemeli Koreografi · Dürüst Küp Matematiği · 20 Nesne · 6 Tema · 5 Bıçak Stili · Soru Bitiş Kartı
 (function () {
   window.TRD = window.TRD || {};
   window.TRD.machines = window.TRD.machines || {};
 
-  // 4 Escalating Rounds matching 01_avocado_cuts.mp4 (~30s total)
-  const ROUNDS = [
-    { cuts: 10,   cubes: 36,       cx: 4,   cy: 3,   cz: 3,   gx: 6,  gy: 4,  gz: 5,  dur: 6.4, approx: false },
-    { cuts: 50,   cubes: 2532,     cx: 17,  cy: 16,  cz: 17,  gx: 13, gy: 8,  gz: 9,  dur: 7.2, approx: false },
-    { cuts: 100,  cubes: 18362,    cx: 34,  cy: 33,  cz: 33,  gx: 18, gy: 10, gz: 12, dur: 7.6, approx: false },
-    { cuts: 1000, cubes: 17047000, cx: 334, cy: 333, cz: 333, gx: 26, gy: 14, gz: 16, dur: 9.2, approx: true },
-  ];
+  // Measured round definitions from reference-analysis.md
+  const ROUND_LIBRARY = {
+    10:   { cuts: 10,   cx: 4,   cy: 3,   cz: 3,   gx: 6,  gy: 4,  gz: 5,  dur: 6.4,  approx: false },
+    50:   { cuts: 50,   cx: 17,  cy: 16,  cz: 17,  gx: 12, gy: 8,  gz: 9,  dur: 8.6,  approx: false },
+    100:  { cuts: 100,  cx: 34,  cy: 33,  cz: 33,  gx: 17, gy: 10, gz: 11, dur: 9.4,  approx: false },
+    250:  { cuts: 250,  cx: 84,  cy: 83,  cz: 83,  gx: 20, gy: 11, gz: 13, dur: 10.2, approx: true },
+    500:  { cuts: 500,  cx: 167, cy: 166, cz: 167, gx: 23, gy: 13, gz: 15, dur: 11.0, approx: true },
+    1000: { cuts: 1000, cx: 334, cy: 333, cz: 333, gx: 26, gy: 14, gz: 16, dur: 12.2, approx: true },
+  };
+
+  const DURATION_PRESETS = {
+    '30s': [10, 100, 1000],
+    '40s': [10, 50, 250, 1000],
+    '60s': [10, 50, 100, 500, 1000],
+    '80s': [10, 50, 100, 250, 500, 1000],
+  };
+
+  function buildRoundsForDuration(durKey) {
+    const keys = DURATION_PRESETS[durKey] || DURATION_PRESETS['40s'];
+    const scale = durKey === '80s' ? 1.18 : durKey === '60s' ? 1.05 : durKey === '30s' ? 0.96 : 0.92;
+    return keys.map((k) => {
+      const base = ROUND_LIBRARY[k];
+      return Object.assign({}, base, { dur: +(base.dur * scale).toFixed(2) });
+    });
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(t) { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); }
 
   function createSession(config, seed) {
     const S3D = window.TRD.THREE_STUDIO;
     const rng = window.TRD.prng.create(seed);
+
     let objId = config.object3d || 'avocado';
+    let themeId = config.studioTheme || 'rustic-kitchen';
+    let knifeStyle = config.knifeStyle || 'chef';
+    let durKey = config.cutDuration || '40s';
     let objDef = S3D.getObject3D(objId);
+    let rounds = buildRoundsForDuration(durKey);
 
-    const scene = new THREE.Scene();
+    let scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1080 / 1920, 0.1, 60);
-    camera.position.set(-1.35, 5.05, 7.45);
-    camera.lookAt(0.05, 0.45, 0.08);
+    // Locked high 3/4 view (~40° down), object centered at ~54% height, ~40% frame width
+    camera.position.set(-1.35, 5.15, 7.55);
+    camera.lookAt(0.05, 0.42, 0.08);
 
-    S3D.buildStudioEnvironment(scene, {
-      bgColor: 0x101412,
-      boardW: 6.2,
-      boardD: 4.1,
-      boardSlot: false,
-      keyPos: [-4.2, 10.2, 6.2],
-    });
+    let knife = null;
+    let ghosts = [];
+    let objectRoot = null;
 
-    // Sleek Razor-Thin Brushed-Steel Chef Knife + 4 Motion-Blur Ghost Trails for fast passes!
-    const knife = S3D.createChefKnife({ bladeLenL: 3.2, bladeLenR: 2.9, bladeH: 0.40 });
-    scene.add(knife);
-
-    const ghosts = [];
-    for (let g = 0; g < 4; g++) {
-      const gh = S3D.createChefKnife({
-        bladeLenL: 3.2,
-        bladeLenR: 2.9,
-        bladeH: 0.40,
-        ghost: true,
-        opacity: 0.20 - g * 0.04,
+    function rebuildStudioScene() {
+      scene = new THREE.Scene();
+      S3D.buildStudioEnvironment(scene, {
+        theme: themeId,
+        boardW: 6.2,
+        boardD: 4.1,
+        boardSlot: false,
+        keyPos: [-4.2, 10.2, 6.2],
       });
-      gh.visible = false;
-      scene.add(gh);
-      ghosts.push(gh);
+
+      knife = S3D.createChefKnife({ style: knifeStyle });
+      scene.add(knife);
+
+      // 6 translucent motion-blur ghost knives (stacks into a shimmering steel sheet at 1,000 cuts!)
+      ghosts = [];
+      for (let g = 0; g < 6; g++) {
+        const gh = S3D.createChefKnife({
+          style: knifeStyle,
+          ghost: true,
+          opacity: 0.22 - g * 0.03,
+        });
+        gh.visible = false;
+        scene.add(gh);
+        ghosts.push(gh);
+      }
+
+      objectRoot = new THREE.Group();
+      scene.add(objectRoot);
     }
 
-    const objectRoot = new THREE.Group();
-    scene.add(objectRoot);
+    rebuildStudioScene();
 
-    // Dynamic Z clipping plane used strictly during Pass 3 (Z front-to-back)
+    // Dynamic Z clipping plane used strictly during Axis 3 (front -> back)
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10);
     const shaderUniforms = {
       uBoxMin: { value: new THREE.Vector3(-1, 0, -1) },
@@ -75,11 +110,16 @@
     let roundIdx = 0;
     let roundTime = 0;
     let totalTime = 0;
+    let endCardTime = 0;
+    const END_CARD_DUR = 3.2;
+    let inEndCard = false;
     let finished = false;
-    let lastSoundCut = -1;
+    let lastChopSoundTime = -1;
+    let lastPatterTime = -1;
     let lastCapSliceIdx = -1;
     let displayCuts = 0;
     let displayCubes = 0;
+    let honestTotalCubes = 36;
     let needsRebuild = true;
 
     const dummy = new THREE.Object3D();
@@ -146,7 +186,8 @@
     function setupRound(idx) {
       roundIdx = idx;
       roundTime = 0;
-      lastSoundCut = -1;
+      lastChopSoundTime = -1;
+      lastPatterTime = -1;
       lastCapSliceIdx = -1;
       displayCuts = 0;
       displayCubes = 0;
@@ -168,20 +209,24 @@
       }
       needsRebuild = false;
 
-      const rd = ROUNDS[idx];
+      const rd = rounds[idx];
       const occ = modelEntry.occ;
       clipPlane.constant = occ.maxZ + 2.0;
+
+      // Honest cube maths from real 3D mesh occupancy fillRatio (reference-analysis.md Section 2)
+      const gridTotal = (rd.cx + 1) * (rd.cy + 1) * (rd.cz + 1);
+      const rawHonest = Math.max(8, Math.round(gridTotal * (occ.fillRatio || 0.56)));
+      honestTotalCubes = rd.approx ? Math.round(rawHonest / 1000) * 1000 : rawHonest;
 
       shaderUniforms.uBoxMin.value.set(occ.minX, occ.minY, occ.minZ);
       shaderUniforms.uBoxMax.value.set(occ.maxX, occ.maxY, occ.maxZ);
       shaderUniforms.uCutsX.value = 0;
       shaderUniforms.uCutsY.value = 0;
       shaderUniforms.uCutsZ.value = 0;
-      shaderUniforms.uTotalX.value = Math.min(rd.cx, 36);
-      shaderUniforms.uTotalY.value = Math.min(rd.cy, 28);
-      shaderUniforms.uTotalZ.value = Math.min(rd.cz, 28);
-      // Hairline realistic cut seams (razor-thin!)
-      shaderUniforms.uLineW.value = idx === 0 ? 0.0042 : idx === 1 ? 0.0028 : idx === 2 ? 0.0020 : 0.0014;
+      shaderUniforms.uTotalX.value = Math.min(rd.cx, 38);
+      shaderUniforms.uTotalY.value = Math.min(rd.cy, 30);
+      shaderUniforms.uTotalZ.value = Math.min(rd.cz, 30);
+      shaderUniforms.uLineW.value = rd.cuts <= 10 ? 0.0044 : rd.cuts <= 50 ? 0.0030 : rd.cuts <= 250 ? 0.0021 : 0.0014;
 
       const cutMat = S3D.cloneMaterialWithGridCuts(modelEntry.baseMaterial, shaderUniforms);
       cutMat.clippingPlanes = [clipPlane];
@@ -193,7 +238,7 @@
       intactMesh.receiveShadow = true;
       objectRoot.add(intactMesh);
 
-      // Exact model-matched diced cubes from 64x64 rasterized GLTF occupancy
+      // Exact model-matched diced cubes from 64x64 rasterized occupancy
       voxels = [];
       const dx = occ.sx / rd.gx;
       const dy = occ.sy / rd.gy;
@@ -207,11 +252,10 @@
           for (let iz = 0; iz < rd.gz; iz++) {
             const z = occ.minZ + ((iz + 0.5) / rd.gz) * occ.sz;
             if (!occ.insideWorld(x, y, z)) continue;
-            // Outer shell voxels get rich skin color; interior voxels get crisp fresh flesh/pit color!
             const isOuter = !occ.insideWorld(x + dx, y, z) || !occ.insideWorld(x - dx, y, z)
               || !occ.insideWorld(x, y + dy, z) || !occ.insideWorld(x, y - dy, z)
               || !occ.insideWorld(x, y, z + dz) || !occ.insideWorld(x, y, z - dz);
-            const col = (isOuter && rng() < 0.72)
+            const col = (isOuter && rng() < 0.70)
               ? occ.sampleSkinWorld(x, z)
               : occ.sampleFleshWorld(x, y, z);
             voxels.push({
@@ -250,14 +294,28 @@
       if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
       scene.add(instMesh);
 
-      // Frame 0: knife poised cleanly above the FIRST exact X cut plane (YZ plane, blade only in frame!)
+      // Frame 0 instant hook: knife already mid-chop above the FIRST exact X cut plane!
       const firstX = occ.maxX - (1 / (shaderUniforms.uTotalX.value + 1)) * occ.sx;
       knife.visible = true;
       knife.rotation.set(0, -Math.PI / 2, 0);
-      knife.position.set(firstX, occ.maxY + 0.55, 0.25);
+      knife.position.set(firstX, occ.maxY * 0.72, -0.35);
     }
 
     setupRound(0);
+
+    function maybePushChop(audio, minGap, pitchBoost) {
+      // Reference rule: slow phases hit every cut; fast phases cap at ~26 hits/sec (dense ASMR texture!)
+      if (roundTime - lastChopSoundTime >= minGap) {
+        lastChopSoundTime = roundTime;
+        audio.push({
+          type: 'chop',
+          material: objDef.material || 'crisp',
+          pitchBoost: pitchBoost || 0,
+          intensity: 0.76,
+          variant: rng(),
+        });
+      }
+    }
 
     function step(dt) {
       if (finished) return [];
@@ -266,54 +324,64 @@
         if (needsRebuild) return [];
       }
 
+      if (inEndCard) {
+        endCardTime += dt;
+        totalTime += dt;
+        if (endCardTime >= END_CARD_DUR) finished = true;
+        return [];
+      }
+
       const audio = [];
-      const rd = ROUNDS[roundIdx];
+      const rd = rounds[roundIdx];
       const occ = modelEntry.occ;
       const pace = Math.max(0.5, Math.min(1.8, config.pace || 1.0));
       const effDt = dt * pace;
       roundTime += effDt;
       totalTime += dt;
 
+      // Exact measured 6-phase split from reference-analysis.md:
+      // axis1: 0.00..0.26 | hold1: 0.26..0.32 | axis2: 0.32..0.56 | hold2: 0.56..0.62 | axis3: 0.62..0.92 | tail: 0.92..1.00
       const tNorm = Math.min(1, roundTime / rd.dur);
-      const tP1 = 0.28, tP2 = 0.54, tP3 = 0.84;
-      const useGhosts = roundIdx >= 1;
+      const tA1 = 0.26, tH1 = 0.32, tA2 = 0.56, tH2 = 0.62, tA3 = 0.92;
+      const useGhosts = rd.cuts >= 50;
+      const isPowderRound = rd.cuts >= 500;
+      const soundMinGap = rd.cuts <= 10 ? 0.14 : rd.cuts <= 50 ? 0.065 : 0.038; // <= ~26 hits/sec
 
-      if (tNorm < tP1) {
-        // ─── PASS 1: EXACT VERTICAL X CUTS (STRICTLY IN YZ PLANE AT x = xCut!) ───
-        const p = tNorm / tP1;
+      if (tNorm < tA1) {
+        // ─── PHASE 1: AXIS 1 — VERTICAL CHOPS RIGHT → LEFT (EXACT xCut!) ───
+        const p = tNorm / tA1;
         const visTotalX = shaderUniforms.uTotalX.value;
         const u = p * visTotalX;
         const curIdx = Math.min(visTotalX, Math.floor(u) + 1);
-        const frac = u - Math.floor(u); // 0..1 within this single chop
-
-        // Exact world X of the shader's cut plane `curIdx`:
+        const frac = u - Math.floor(u);
         const xCut = occ.maxX - (curIdx / (visTotalX + 1)) * occ.sx;
 
-        // Smooth crisp downward slice (0 -> 0.46) and upward lift (0.46 -> 1.0)
-        const downPhase = frac < 0.46
-          ? 1 - Math.sin((frac / 0.46) * (Math.PI / 2))
-          : Math.sin(((frac - 0.46) / 0.54) * (Math.PI / 2));
-        const bladeY = 0.015 + downPhase * (occ.maxY + 0.52);
+        // Shrink lift on fast rounds (reference-analysis.md Section 5)
+        const liftH = rd.cuts <= 10 ? occ.maxY + 0.52 : rd.cuts <= 50 ? occ.maxY + 0.28 : occ.maxY + 0.14;
+        const downPhase = frac < 0.45
+          ? 1 - Math.sin((frac / 0.45) * (Math.PI / 2))
+          : Math.sin(((frac - 0.45) / 0.55) * (Math.PI / 2));
+        const bladeY = 0.015 + downPhase * liftH;
 
-        // Reveal seam `curIdx` at the EXACT instant the blade slices through xCut!
-        const completedVis = Math.max(0, curIdx - (frac >= 0.36 ? 0 : 1));
+        const completedVis = Math.max(0, curIdx - (frac >= 0.38 ? 0 : 1));
+        const prevCuts = displayCuts;
         shaderUniforms.uCutsX.value = completedVis;
         displayCuts = Math.min(rd.cx, Math.round((completedVis / visTotalX) * rd.cx));
         displayCubes = 0;
 
-        // Knife strictly in YZ plane (rotY = -PI/2 -> handle off back-top, ONLY sleek blade crosses object!)
         knife.visible = true;
         knife.rotation.set(0, -Math.PI / 2, 0);
         knife.position.set(xCut, bladeY, -0.35);
 
         if (useGhosts) {
           const stepX = occ.sx / (visTotalX + 1);
+          const gCount = rd.cuts >= 1000 ? 6 : rd.cuts >= 250 ? 5 : 4;
           for (let g = 0; g < ghosts.length; g++) {
-            const gx = xCut + (g + 1) * stepX * (roundIdx >= 2 ? 1.6 : 1.0);
-            if (gx <= occ.maxX + 0.15) {
+            const gx = xCut + (g + 1) * stepX * (rd.cuts >= 500 ? 1.15 : 1.0);
+            if (g < gCount && gx <= occ.maxX + 0.15) {
               ghosts[g].visible = true;
               ghosts[g].rotation.set(0, -Math.PI / 2, 0);
-              ghosts[g].position.set(gx, 0.04 + ((g % 2) * 0.38), -0.35);
+              ghosts[g].position.set(gx, 0.03 + (g % 2) * (rd.cuts >= 500 ? 0.12 : 0.26), -0.35);
             } else {
               ghosts[g].visible = false;
             }
@@ -322,44 +390,52 @@
           hideGhosts();
         }
 
-        if (displayCuts > lastSoundCut && (rd.cx <= 20 || displayCuts % Math.max(1, Math.floor(rd.cx / 24)) === 0)) {
-          lastSoundCut = displayCuts;
-          audio.push({ type: objDef.sound || 'chop', pitch: 0.92 + p * 0.28, gain: 0.72 });
-        }
-      } else if (tNorm < tP2) {
-        // ─── PASS 2: EXACT HORIZONTAL Y CUTS (STRICTLY FLAT IN XZ PLANE AT y = yCut!) ───
-        const p = (tNorm - tP1) / (tP2 - tP1);
+        if (displayCuts > prevCuts) maybePushChop(audio, soundMinGap, p * 0.2);
+      } else if (tNorm < tH1) {
+        // ─── SILENT HOLD 1: TRUE DIGITAL SILENCE + SMOOTH KNIFE SWING TO FLAT HORIZONTAL ───
+        const hp = smoothstep((tNorm - tA1) / (tH1 - tA1));
+        shaderUniforms.uCutsX.value = shaderUniforms.uTotalX.value;
+        displayCuts = rd.cx;
+        hideGhosts();
+        const firstY = occ.maxY - (1 / (shaderUniforms.uTotalY.value + 1)) * occ.sy;
+        knife.visible = true;
+        knife.rotation.set(lerp(0, -Math.PI / 2, hp), lerp(-Math.PI / 2, 0, hp), 0);
+        knife.position.set(lerp(occ.minX, 0.35, hp), lerp(occ.maxY + 0.45, Math.max(0.06, firstY), hp), lerp(-0.35, occ.maxZ + 0.58, hp));
+      } else if (tNorm < tA2) {
+        // ─── PHASE 2: AXIS 2 — FLAT HORIZONTAL SLICES TOP → BOTTOM (ALTERNATING SAWING!) ───
+        const p = (tNorm - tH1) / (tA2 - tH1);
         const visTotalY = shaderUniforms.uTotalY.value;
         const u = p * visTotalY;
         const curIdx = Math.min(visTotalY, Math.floor(u) + 1);
         const frac = u - Math.floor(u);
-
-        // Exact world Y of the shader's cut plane `curIdx`:
         const yCut = occ.maxY - (curIdx / (visTotalY + 1)) * occ.sy;
 
-        // Blade sweeps straight across Z through the object at exact y = yCut
-        const sweepIn = Math.sin(frac * Math.PI);
-        const bladeZ = occ.maxZ + 0.58 - sweepIn * (occ.sz + 0.68);
+        // Alternating front->back / back->front sweep with subtle horizontal sawing
+        const dir = (curIdx % 2 === 1) ? 1 : -1;
+        const sweep = Math.sin(frac * Math.PI);
+        const bladeZ = occ.maxZ + 0.56 - sweep * (occ.sz + 0.66);
+        const sawX = 0.35 + Math.sin(frac * Math.PI * 3) * 0.14 * dir;
 
         shaderUniforms.uCutsX.value = shaderUniforms.uTotalX.value;
         const completedVis = Math.max(0, curIdx - (frac >= 0.38 ? 0 : 1));
+        const prevCuts = displayCuts;
         shaderUniforms.uCutsY.value = completedVis;
         displayCuts = rd.cx + Math.min(rd.cy, Math.round((completedVis / visTotalY) * rd.cy));
         displayCubes = 0;
 
-        // Flat horizontal blade: edge at Y=0 rotated -PI/2 around X -> edge faces -Z, blade lies STRICTLY in y = yCut!
         knife.visible = true;
         knife.rotation.set(-Math.PI / 2, 0, 0);
-        knife.position.set(0.35, Math.max(0.03, yCut), bladeZ);
+        knife.position.set(sawX, Math.max(0.03, yCut), bladeZ);
 
         if (useGhosts) {
           const stepY = occ.sy / (visTotalY + 1);
+          const gCount = rd.cuts >= 1000 ? 6 : 4;
           for (let g = 0; g < ghosts.length; g++) {
-            const gy = yCut + (g + 1) * stepY * 1.4;
-            if (gy <= occ.maxY) {
+            const gy = yCut + (g + 1) * stepY * 1.25;
+            if (g < gCount && gy <= occ.maxY) {
               ghosts[g].visible = true;
               ghosts[g].rotation.set(-Math.PI / 2, 0, 0);
-              ghosts[g].position.set(0.35, gy, occ.minZ + 0.3 + g * 0.25);
+              ghosts[g].position.set(0.35, gy, occ.minZ + 0.25 + g * 0.22);
             } else {
               ghosts[g].visible = false;
             }
@@ -368,46 +444,56 @@
           hideGhosts();
         }
 
-        if (displayCuts > lastSoundCut && (rd.cy <= 20 || (displayCuts - rd.cx) % Math.max(1, Math.floor(rd.cy / 22)) === 0)) {
-          lastSoundCut = displayCuts;
-          audio.push({ type: objDef.sound || 'chop', pitch: 1.05 + p * 0.3, gain: 0.68 });
-        }
-      } else if (tNorm < tP3) {
-        // ─── PASS 3: EXACT VERTICAL Z CUTS (STRICTLY IN XY PLANE AT z = zCut!) + CLIP + REAL CAP + CUBES! ───
-        const p = (tNorm - tP2) / (tP3 - tP2);
+        if (displayCuts > prevCuts) maybePushChop(audio, soundMinGap, 0.25 + p * 0.2);
+      } else if (tNorm < tH2) {
+        // ─── SILENT HOLD 2: TRUE DIGITAL SILENCE + KNIFE SWING TO FRONT VERTICAL ───
+        const hp = smoothstep((tNorm - tA2) / (tH2 - tA2));
+        shaderUniforms.uCutsX.value = shaderUniforms.uTotalX.value;
+        shaderUniforms.uCutsY.value = shaderUniforms.uTotalY.value;
+        displayCuts = rd.cx + rd.cy;
+        hideGhosts();
+        const firstZ = occ.maxZ - (1 / (shaderUniforms.uTotalZ.value + 1)) * occ.sz;
+        knife.visible = true;
+        knife.rotation.set(lerp(-Math.PI / 2, 0, hp), 0, 0);
+        knife.position.set(0.38, lerp(0.12, occ.maxY + 0.55, hp), lerp(occ.maxZ + 0.55, firstZ, hp));
+      } else if (tNorm < tA3) {
+        // ─── PHASE 3: AXIS 3 — VERTICAL CHOPS FRONT → BACK + SLAB CRUMBLE + HONEST CUBES! ───
+        const p = (tNorm - tH2) / (tA3 - tH2);
         const visTotalZ = shaderUniforms.uTotalZ.value;
         const u = p * visTotalZ;
         const curIdx = Math.min(visTotalZ, Math.floor(u) + 1);
         const frac = u - Math.floor(u);
-
-        // Exact world Z of the shader's cut plane `curIdx`:
         const zCut = occ.maxZ - (curIdx / (visTotalZ + 1)) * occ.sz;
-        const downPhase = frac < 0.46
-          ? 1 - Math.sin((frac / 0.46) * (Math.PI / 2))
-          : Math.sin(((frac - 0.46) / 0.54) * (Math.PI / 2));
-        const bladeY = 0.015 + downPhase * (occ.maxY + 0.55);
+
+        const liftH = rd.cuts <= 10 ? occ.maxY + 0.55 : rd.cuts <= 50 ? occ.maxY + 0.30 : occ.maxY + 0.16;
+        const downPhase = frac < 0.45
+          ? 1 - Math.sin((frac / 0.45) * (Math.PI / 2))
+          : Math.sin(((frac - 0.45) / 0.55) * (Math.PI / 2));
+        const bladeY = 0.015 + downPhase * liftH;
 
         shaderUniforms.uCutsX.value = shaderUniforms.uTotalX.value;
         shaderUniforms.uCutsY.value = shaderUniforms.uTotalY.value;
-        const completedVis = Math.max(0, curIdx - (frac >= 0.36 ? 0 : 1));
+        const completedVis = Math.max(0, curIdx - (frac >= 0.38 ? 0 : 1));
+        const prevCuts = displayCuts;
         shaderUniforms.uCutsZ.value = completedVis;
 
         displayCuts = rd.cx + rd.cy + Math.min(rd.cz, Math.round((completedVis / visTotalZ) * rd.cz));
-        displayCubes = Math.round((completedVis / visTotalZ) * rd.cubes);
+        const rawCubesNow = Math.round((completedVis / visTotalZ) * honestTotalCubes);
+        displayCubes = rd.approx ? Math.round(rawCubesNow / 1000) * 1000 : rawCubesNow;
 
-        // Knife strictly in XY plane (rot = 0,0,0 -> handle off far-left, sleek steel blade across object!)
         knife.visible = true;
         knife.rotation.set(0, 0, 0);
         knife.position.set(0.38, bladeY, zCut);
 
         if (useGhosts) {
           const stepZ = occ.sz / (visTotalZ + 1);
+          const gCount = rd.cuts >= 1000 ? 6 : 4;
           for (let g = 0; g < ghosts.length; g++) {
-            const gz = zCut + (g + 1) * stepZ * 1.4;
-            if (gz <= occ.maxZ + 0.1) {
+            const gz = zCut + (g + 1) * stepZ * 1.25;
+            if (g < gCount && gz <= occ.maxZ + 0.1) {
               ghosts[g].visible = true;
               ghosts[g].rotation.set(0, 0, 0);
-              ghosts[g].position.set(0.38, 0.08 + g * 0.22, gz);
+              ghosts[g].position.set(0.38, 0.06 + g * 0.18, gz);
             } else {
               ghosts[g].visible = false;
             }
@@ -416,7 +502,6 @@
           hideGhosts();
         }
 
-        // Active clip plane advances strictly to the completed cut plane zClip!
         const zClip = completedVis > 0
           ? occ.maxZ - (completedVis / (visTotalZ + 1)) * occ.sz
           : occ.maxZ + 0.5;
@@ -437,31 +522,33 @@
           }
         }
 
-        // Release ONLY voxels in front of the completed cut plane (z0 >= zClip)!
+        let newlyReleased = 0;
         for (let i = 0; i < voxels.length; i++) {
           const v = voxels[i];
           if (!v.released && v.z0 >= zClip) {
             v.released = true;
-            const spread = roundIdx >= 3 ? 0.65 : 0.95;
-            v.vx = v.x * (0.35 + rng() * 0.45) + (rng() - 0.5) * spread;
+            newlyReleased++;
+            const spread = isPowderRound ? 0.62 : 0.92;
+            v.vx = v.x * (0.34 + rng() * 0.42) + (rng() - 0.5) * spread;
             v.vy = 0.18 + rng() * 0.72;
-            v.vz = (roundIdx >= 3 ? 0.65 : 0.90) + rng() * 1.25;
+            v.vz = (isPowderRound ? 0.65 : 0.90) + rng() * 1.22;
           }
         }
 
-        if (displayCuts > lastSoundCut && (rd.cz <= 20 || (displayCuts - rd.cx - rd.cy) % Math.max(1, Math.floor(rd.cz / 24)) === 0)) {
-          lastSoundCut = displayCuts;
-          audio.push({ type: objDef.sound || 'chop', pitch: 1.15 + p * 0.45, gain: 0.74 });
+        if (displayCuts > prevCuts) maybePushChop(audio, soundMinGap, 0.45 + p * 0.35);
+        if (newlyReleased > 0 && roundTime - lastPatterTime >= 0.055) {
+          lastPatterTime = roundTime;
+          audio.push({ type: 'patter', intensity: 0.55, variant: rng() });
         }
       } else {
-        // ─── SETTLE & SHOWCASE MOUND ───
+        // ─── TAIL HOLD ON FINISHED MOUND (KNIFE EXITS FRAME, SILENCE!) ───
         displayCuts = rd.cuts;
-        displayCubes = rd.cubes;
+        displayCubes = honestTotalCubes;
         hideGhosts();
         if (intactMesh) intactMesh.visible = false;
         if (capMesh) capMesh.visible = false;
-        knife.position.y += (occ.sy + 1.55 - knife.position.y) * Math.min(1, effDt * 6);
-        knife.position.z += (-occ.sz * 0.95 - knife.position.z) * Math.min(1, effDt * 6);
+        knife.position.y += (occ.sy + 2.6 - knife.position.y) * Math.min(1, effDt * 7);
+        knife.position.z += (-occ.sz * 1.4 - knife.position.z) * Math.min(1, effDt * 7);
         for (let i = 0; i < voxels.length; i++) {
           if (!voxels[i].released) {
             voxels[i].released = true;
@@ -474,8 +561,7 @@
       // Step falling diced cubes / fine powder physics + natural conical mound!
       if (instMesh) {
         const sub = Math.min(effDt, 0.033);
-        const isPowder = roundIdx >= 3;
-        const isFine = roundIdx >= 2;
+        const isFine = rd.cuts >= 100;
         for (let i = 0; i < voxels.length; i++) {
           const v = voxels[i];
           if (!v.released) {
@@ -490,22 +576,15 @@
           v.z += v.vz * sub;
 
           const rPile = Math.hypot(v.x * 0.76, (v.z - 0.32) * 0.84);
-          const moundMax = isPowder ? 1.12 : isFine ? 0.82 : 0.34;
+          const moundMax = isPowderRound ? 1.15 : isFine ? 0.82 : 0.36;
           const moundH = Math.max(0, moundMax * (1 - rPile / 2.25)) * ((i % 17) / 17);
           const floorY = v.halfY + moundH;
 
           if (v.y < floorY) {
             v.y = floorY;
-            if (Math.abs(v.vy) > 0.75) {
-              v.vy = -v.vy * (isPowder ? 0.12 : 0.22);
-            } else {
-              v.vy = 0;
-            }
-            v.vx *= 0.78;
-            v.vz *= 0.78;
-            v.vrx *= 0.74;
-            v.vry *= 0.74;
-            v.vrz *= 0.74;
+            v.vy = Math.abs(v.vy) > 0.75 ? -v.vy * (isPowderRound ? 0.12 : 0.22) : 0;
+            v.vx *= 0.78; v.vz *= 0.78;
+            v.vrx *= 0.74; v.vry *= 0.74; v.vrz *= 0.74;
           }
           if (v.x < -2.65) { v.x = -2.65; v.vx = Math.abs(v.vx) * 0.3; }
           if (v.x > 2.65) { v.x = 2.65; v.vx = -Math.abs(v.vx) * 0.3; }
@@ -525,12 +604,13 @@
         instMesh.instanceMatrix.needsUpdate = true;
       }
 
+      // Hard cut directly to next round (zero filler, true silence on cut!)
       if (roundTime >= rd.dur) {
-        if (roundIdx + 1 < ROUNDS.length) {
+        if (roundIdx + 1 < rounds.length) {
           setupRound(roundIdx + 1);
-          audio.push({ type: 'whoosh', pitch: 1.0, gain: 0.45 });
         } else {
-          finished = true;
+          inEndCard = true;
+          endCardTime = 0;
         }
       }
 
@@ -546,41 +626,94 @@
       gl.renderer.render(scene, camera);
       ctx.drawImage(gl.canvas, 0, 0, W, H);
 
-      const rd = ROUNDS[roundIdx];
       ctx.save();
+      // Bottom dark gradient fade (lower 27% of frame — reference-analysis.md Section 3)
+      const bGrad = ctx.createLinearGradient(0, H * 0.73, 0, H);
+      bGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      bGrad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+      bGrad.addColorStop(1, 'rgba(0,0,0,0.78)');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(0, H * 0.73, W, H * 0.27);
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      ctx.shadowColor = 'rgba(0,0,0,0.68)';
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 112px Inter, system-ui, sans-serif';
-      ctx.fillText(displayCuts.toLocaleString('tr-TR'), W / 2, 240);
+      if (inEndCard) {
+        // Clean Question End Card (SKILL.md Section 7 — drives comments!)
+        ctx.fillStyle = 'rgba(10, 12, 16, 0.76)';
+        ctx.fillRect(0, 0, W, H);
 
-      ctx.fillStyle = '#f5a623';
-      ctx.font = '800 38px Inter, system-ui, sans-serif';
-      ctx.fillText('KESİM', W / 2, 326);
+        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = '#F7F1E8';
+        ctx.font = '900 74px Inter, system-ui, sans-serif';
+        ctx.fillText('HANGİ TUR', W / 2, H * 0.36);
+        ctx.fillText('EN TATMİN EDİCİYDİ?', W / 2, H * 0.425);
 
-      const cubeStr = (rd.approx && displayCubes > 0 ? '≈ ' : '') + displayCubes.toLocaleString('tr-TR');
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 84px Inter, system-ui, sans-serif';
-      ctx.fillText(cubeStr, W / 2, H - 235);
+        // Round number chips
+        const chipW = 190, chipH = 82, gap = 22;
+        const row = rounds.map((r) => r.cuts.toLocaleString('tr-TR'));
+        const cols = Math.min(3, row.length);
+        const startY = H * 0.53;
+        ctx.shadowBlur = 0;
+        for (let i = 0; i < row.length; i++) {
+          const rIdx = Math.floor(i / cols);
+          const cIdx = i % cols;
+          const itemsInRow = Math.min(cols, row.length - rIdx * cols);
+          const totalW = itemsInRow * chipW + (itemsInRow - 1) * gap;
+          const cx = W / 2 - totalW / 2 + cIdx * (chipW + gap) + chipW / 2;
+          const cy = startY + rIdx * (chipH + 24);
+          ctx.fillStyle = 'rgba(233, 168, 62, 0.16)';
+          ctx.strokeStyle = '#E9A83E';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(cx - chipW / 2, cy - chipH / 2, chipW, chipH, 20);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#F7F1E8';
+          ctx.font = '900 40px Inter, system-ui, sans-serif';
+          ctx.fillText(row[i], cx, cy + 2);
+        }
 
-      ctx.fillStyle = '#f5a623';
-      ctx.font = '800 32px Inter, system-ui, sans-serif';
-      ctx.fillText('KÜP', W / 2, H - 166);
+        ctx.fillStyle = '#E9A83E';
+        ctx.font = '800 38px Inter, system-ui, sans-serif';
+        ctx.fillText('YORUMA YAZ! 👇', W / 2, H * 0.74);
+      } else {
+        const rd = rounds[roundIdx];
+        ctx.shadowColor = 'rgba(0,0,0,0.68)';
+        ctx.shadowBlur = 18;
 
-      if (!modelEntry) {
-        ctx.fillStyle = 'rgba(255,255,255,0.72)';
-        ctx.font = '600 28px Inter, system-ui, sans-serif';
-        ctx.fillText('3D Model Yükleniyor...', W / 2, H / 2);
+        // Top CUTS counter (exact measured layout: #F7F1E8 + #E9A83E)
+        ctx.fillStyle = '#F7F1E8';
+        ctx.font = '900 154px Inter, system-ui, sans-serif';
+        ctx.fillText(displayCuts.toLocaleString('tr-TR'), W / 2, 250);
+
+        ctx.fillStyle = '#E9A83E';
+        ctx.font = '800 44px Inter, system-ui, sans-serif';
+        ctx.fillText('KESİM', W / 2, 372);
+
+        // Bottom CUBES counter
+        const cubeStr = (rd.approx && displayCubes > 0 ? '≈ ' : '') + displayCubes.toLocaleString('tr-TR');
+        ctx.fillStyle = '#F7F1E8';
+        ctx.font = '900 84px Inter, system-ui, sans-serif';
+        ctx.fillText(cubeStr, W / 2, 1690);
+
+        ctx.fillStyle = '#E9A83E';
+        ctx.font = '800 36px Inter, system-ui, sans-serif';
+        ctx.fillText('KÜP', W / 2, 1776);
+
+        if (!modelEntry) {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.font = '600 28px Inter, system-ui, sans-serif';
+          ctx.fillText('3D Model Yükleniyor...', W / 2, H / 2);
+        }
       }
 
       if (cfg && cfg.channelName) {
         ctx.shadowBlur = 0;
         ctx.fillStyle = 'rgba(255,255,255,0.44)';
         ctx.font = '700 24px Inter, system-ui, sans-serif';
-        ctx.fillText(cfg.channelName, W / 2, H - 56);
+        ctx.fillText(cfg.channelName, W / 2, H - 52);
       }
       ctx.restore();
     }
@@ -590,17 +723,38 @@
       render,
       isFinished() { return finished; },
       getStats() {
-        const totalDur = ROUNDS.reduce((a, r) => a + r.dur, 0);
+        const totalDur = rounds.reduce((a, r) => a + r.dur, 0) + END_CARD_DUR;
         return {
           time: totalTime,
-          label: `${objDef.name.replace(' (CC0 3D)', '')} · ${displayCuts.toLocaleString('tr-TR')} kesim`,
+          label: inEndCard
+            ? 'Bitiş Kartı'
+            : `${objDef.name.replace(/ \(.*\)/, '')} · ${displayCuts.toLocaleString('tr-TR')} kesim`,
           progress: Math.min(1, totalTime / totalDur),
         };
       },
       updateConfig(newCfg) {
+        let envChanged = false;
+        let roundChanged = false;
+        if (newCfg.studioTheme && newCfg.studioTheme !== themeId) { themeId = newCfg.studioTheme; envChanged = true; }
+        if (newCfg.knifeStyle && newCfg.knifeStyle !== knifeStyle) { knifeStyle = newCfg.knifeStyle; envChanged = true; }
+        if (newCfg.cutDuration && newCfg.cutDuration !== durKey) {
+          durKey = newCfg.cutDuration;
+          rounds = buildRoundsForDuration(durKey);
+          roundChanged = true;
+        }
         if (newCfg.object3d && newCfg.object3d !== objId) {
           objId = newCfg.object3d;
           objDef = S3D.getObject3D(objId);
+          roundChanged = true;
+        }
+        if (envChanged) {
+          rebuildStudioScene();
+          roundChanged = true;
+        }
+        if (roundChanged) {
+          inEndCard = false;
+          finished = false;
+          totalTime = 0;
           setupRound(0);
         }
       },
@@ -615,13 +769,14 @@
 
   window.TRD.machines['cube-slicer-3d'] = {
     id: 'cube-slicer-3d',
-    name: '3D Küp Doğrama (1.000 Kesim)',
+    name: '3D Küp Doğrama (10 → 1.000 Kesim)',
     category: '3d-kesim-studyo',
-    badge: '3D CC0',
+    badge: '3D PRO',
     isCustom: true,
     uses3DObject: true,
-    desc: 'Gerçek CC0 3D tarama modelleri (Avokado, Elma, Kivi, Fincan, Çizme...) 3 eksenli şef bıçağıyla 10 → 1.000 kesim küplere doğrar.',
-    defaults: { object3d: 'avocado', soundPack: 'chop', questionText: '' },
+    usesStudioOptions: true,
+    desc: '20 ortak 3D model, 6 stüdyo teması, 5 bıçak stili, 6 fazlı sessiz beklemeli ASMR kesim ve dürüst küp matematiği (10 → 1.000 kesim).',
+    defaults: { object3d: 'avocado', studioTheme: 'rustic-kitchen', knifeStyle: 'chef', cutDuration: '40s', soundPack: 'chop', questionText: '' },
     createSession,
   };
 })();

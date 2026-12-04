@@ -193,6 +193,7 @@
 
     // Show game-specific contextual pickers cleanly (zero clutter!)
     $('wrap-object-3d').style.display = m.uses3DObject ? 'flex' : 'none';
+    if ($('wrap-studio-3d-opts')) $('wrap-studio-3d-opts').style.display = m.usesStudioOptions ? 'flex' : 'none';
     $('wrap-pixel-subject').style.display = m.usesPixelSubject ? 'flex' : 'none';
     $('wrap-cup-reveal').style.display = m.id === 'cup-shuffle-3d' ? 'flex' : 'none';
 
@@ -214,6 +215,9 @@
     $('sel-preset').value = c.preset || 'heap';
     $('sel-split').value = String(c.splitCount || 2);
     if ($('sel-object-3d')) $('sel-object-3d').value = c.object3d || 'avocado';
+    if ($('sel-studio-theme')) $('sel-studio-theme').value = c.studioTheme || 'rustic-kitchen';
+    if ($('sel-knife-style')) $('sel-knife-style').value = c.knifeStyle || 'chef';
+    if ($('sel-cut-duration')) $('sel-cut-duration').value = c.cutDuration || '40s';
     if ($('sel-pixel-subject')) $('sel-pixel-subject').value = c.pixelSubject || 'banana';
     if ($('chk-cup-reveal')) $('chk-cup-reveal').checked = !!c.cupReveal;
 
@@ -325,10 +329,25 @@
     };
     updateSoundButtons();
 
-    // Shared 3D Object & Pixel Subject Pickers
+    // Shared 3D Object, Studio Theme, Knife Style, Duration & Pixel Subject Pickers
     $('sel-object-3d').onchange = (e) => {
       engine.updateConfig({ object3d: e.target.value }, true);
     };
+    if ($('sel-studio-theme')) {
+      $('sel-studio-theme').onchange = (e) => {
+        engine.updateConfig({ studioTheme: e.target.value }, true);
+      };
+    }
+    if ($('sel-knife-style')) {
+      $('sel-knife-style').onchange = (e) => {
+        engine.updateConfig({ knifeStyle: e.target.value }, true);
+      };
+    }
+    if ($('sel-cut-duration')) {
+      $('sel-cut-duration').onchange = (e) => {
+        engine.updateConfig({ cutDuration: e.target.value }, true);
+      };
+    }
     $('sel-pixel-subject').onchange = (e) => {
       engine.updateConfig({ pixelSubject: e.target.value }, true);
     };
