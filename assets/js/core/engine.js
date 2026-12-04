@@ -54,9 +54,10 @@
 
       this.config = Object.assign({}, PHYSICS_PRESETS.heap, {
         preset: 'heap',
-        palette: 'rainbow',
-        background: 'midnight',
-        ballStyle: 'glossy',
+        palette: 'gemstone',
+        background: 'obsidian',
+        machineTheme: 'titanium',
+        ballStyle: 'crystal',
         soundPack: 'pop',
         showQuestion: true,
         showCounter: true,
@@ -73,10 +74,22 @@
       if (!keepSeed) {
         this.seed = window.TRD.prng.randomSeed();
       }
-      // Apply machine-specific recommended overrides if defined
+      // Reset to clean defaults before applying machine's curated defaults
+      Object.assign(this.config, {
+        splitCount: PHYSICS_PRESETS[this.config.preset || 'heap'].splitCount,
+        ballRadius: PHYSICS_PRESETS[this.config.preset || 'heap'].ballRadius,
+        pace: PHYSICS_PRESETS[this.config.preset || 'heap'].pace,
+        ballStyle: 'crystal',
+        palette: 'gemstone',
+        background: 'obsidian',
+        machineTheme: 'titanium',
+        soundPack: 'pop',
+        targetCount: 1000,
+      });
       if (machineDef.defaults) {
         Object.assign(this.config, machineDef.defaults);
       }
+      window.TRD.audio.setPack(this.config.soundPack);
       this.restart(true);
     }
 

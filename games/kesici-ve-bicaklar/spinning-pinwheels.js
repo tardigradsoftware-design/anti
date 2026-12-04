@@ -30,8 +30,15 @@
     },
 
     getColliders(world) {
+      const { CX, CY, R } = world;
       const rotors = getRotors(world);
-      const cols = [];
+      const cols = [
+        // Fixed shear stator ridge directly under & between the rotors so blades physically shear balls!
+        { type: 'segment', x1: CX - 135, y1: CY + 315, x2: CX, y2: CY + 145, radius: 22, role: 'anvil' },
+        { type: 'segment', x1: CX + 135, y1: CY + 315, x2: CX, y2: CY + 145, radius: 22, role: 'anvil' },
+        { type: 'segment', x1: CX - R, y1: CY - 140, x2: CX - R + 115, y2: CY - 20, radius: 18, role: 'anvil' },
+        { type: 'segment', x1: CX + R, y1: CY - 140, x2: CX + R - 115, y2: CY - 20, radius: 18, role: 'anvil' },
+      ];
       for (const rt of rotors) {
         cols.push({ type: 'circle', x: rt.x, y: rt.y, r: 34, omega: rt.omega, role: 'anvil' });
         for (let i = 0; i < 4; i++) {
@@ -41,7 +48,7 @@
             x1: rt.x, y1: rt.y,
             x2: rt.x + Math.cos(a) * rt.len,
             y2: rt.y + Math.sin(a) * rt.len,
-            radius: 15,
+            radius: 17,
             px: rt.x, py: rt.y, omega: rt.omega,
             role: 'mover',
           });
@@ -60,6 +67,12 @@
         ctx.arc(CX, CY, R - 1, 0, Math.PI * 2);
         ctx.clip();
       }
+
+      // Draw fixed shear stator anvils
+      CAD.drawSteelCapsule(ctx, CX - 140, CY + 320, CX, CY + 145, 26, { hazard: true, stripeW: 14 });
+      CAD.drawSteelCapsule(ctx, CX + 140, CY + 320, CX, CY + 145, 26, { hazard: true, stripeW: 14 });
+      CAD.drawSteelCapsule(ctx, CX - R, CY - 140, CX - R + 115, CY - 20, 26, { hazard: true, stripeW: 14 });
+      CAD.drawSteelCapsule(ctx, CX + R, CY - 140, CX + R - 115, CY - 20, 26, { hazard: true, stripeW: 14 });
 
       for (const rt of rotors) {
         ctx.save();
@@ -88,14 +101,14 @@
           ctx.stroke();
 
           // Yellow safety tip stripe
-          ctx.fillStyle = '#f5a623';
+          ctx.fillStyle = CAD.getAccent();
           ctx.fillRect(rt.len - 34, -8, 22, 16);
           ctx.lineWidth = 2;
           ctx.strokeRect(rt.len - 34, -8, 22, 16);
           ctx.restore();
         }
         ctx.restore();
-        CAD.drawPivotHub(ctx, rt.x, rt.y, 34, '#f5a623');
+        CAD.drawPivotHub(ctx, rt.x, rt.y, 34, CAD.getAccent());
       }
 
       ctx.restore();

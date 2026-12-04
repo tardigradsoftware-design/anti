@@ -112,7 +112,7 @@
         const rodH = Math.max(10, m.headY - m.headH * 0.5 - rodTop + 8);
         CAD.drawSteelBar(ctx, cx - 20, rodTop, 40, rodH, { vertical: true, radius: 2 });
         // Yellow industrial hydraulic seal collar
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.fillRect(cx - 36, CY - R * 0.52, 72, 22);
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#11141a';
@@ -126,7 +126,7 @@
       const hy = m.headY - m.headH * 0.5;
       CAD.drawSteelBar(ctx, hx, hy, m.headHalfW * 2, m.headH, { radius: 7, rivets: 8, rivetSize: 5 });
       // Thin amber striking face strip on bottom of press head
-      ctx.fillStyle = '#f5a623';
+      ctx.fillStyle = CAD.getAccent();
       ctx.fillRect(hx + 8, hy + m.headH - 9, m.headHalfW * 2 - 16, 7);
       ctx.strokeStyle = '#101319';
       ctx.lineWidth = 2;

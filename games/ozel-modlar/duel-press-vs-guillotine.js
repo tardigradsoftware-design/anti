@@ -166,6 +166,7 @@
     },
 
     drawHUD(ctx, world) {
+      const CAD = window.TRD.CAD;
       const [c0, c1] = getChambers(world);
       const counts = world.machineState.counts || [0, 0];
       const fmt = window.TRD.prng.formatNumberTR;
@@ -177,7 +178,7 @@
       // Left & right live score headers above each ring
       const drawScore = (ch, cnt, leading) => {
         ctx.font = '800 34px "Inter", system-ui, sans-serif';
-        ctx.fillStyle = leading ? '#f5a623' : 'rgba(255,255,255,0.72)';
+        ctx.fillStyle = leading ? CAD.getAccent() : 'rgba(255,255,255,0.72)';
         ctx.fillText(ch.name, ch.cx, 665);
 
         ctx.font = '900 84px "Inter", system-ui, sans-serif';
@@ -193,11 +194,11 @@
 
       // VS badge between rings
       ctx.font = '900 44px "Inter", system-ui, sans-serif';
-      ctx.fillStyle = '#f5a623';
+      ctx.fillStyle = CAD.getAccent();
       ctx.fillText('VS', 540, 748);
 
       if (world.machineState.winner) {
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.beginPath();
         ctx.roundRect(220, 1440, 640, 96, 20);
         ctx.fill();

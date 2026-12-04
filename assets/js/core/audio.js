@@ -5,7 +5,8 @@
 
   const SOUND_PACKS = [
     { id: 'pop', name: 'Klasik Pop' },
-    { id: 'glass', name: 'Cam' },
+    { id: 'stone', name: 'Taş Kırma (ASMR)' },
+    { id: 'glass', name: 'Kristal Cam' },
     { id: 'wood', name: 'Ahşap' },
     { id: 'bubble', name: 'Baloncuk' },
     { id: 'bell', name: 'Çan' },
@@ -101,7 +102,41 @@
     }
 
     // Default: 'pop' (ball crush / split)
-    if (pack === 'pop') {
+    if (pack === 'stone') {
+      // Crisp rocky mineral crack + granular crunch (100% original procedural ASMR!)
+      const dur = 0.068;
+      const bufLen = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        const env = Math.pow(1 - i / bufLen, 2.4);
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100 + variant * 1400 + (ev.pitchBoost || 0) * 600;
+      bp.Q.value = 1.6;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.32 * intensity, time);
+      ng.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      src.connect(bp).connect(ng).connect(dest);
+      src.start(time);
+
+      // Dense rocky body tap
+      const tap = ctx.createOscillator();
+      const tg = ctx.createGain();
+      tap.type = 'triangle';
+      const bf = 175 + variant * 140;
+      tap.frequency.setValueAtTime(bf * 1.4, time);
+      tap.frequency.exponentialRampToValueAtTime(bf * 0.55, time + 0.032);
+      tg.gain.setValueAtTime(0.24 * intensity, time);
+      tg.gain.exponentialRampToValueAtTime(0.001, time + 0.036);
+      tap.connect(tg).connect(dest);
+      tap.start(time);
+      tap.stop(time + 0.04);
+    } else if (pack === 'pop') {
       // Crisp, tactile Splitworks-style dry pop
       const osc = ctx.createOscillator();
       const g = ctx.createGain();

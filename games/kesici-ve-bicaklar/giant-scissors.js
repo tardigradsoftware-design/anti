@@ -10,11 +10,11 @@
     const bladeLen = 355;
     const handleLen = 185;
 
-    const freq = 2.4;
+    const freq = 2.65;
     const phase = simPhase * freq;
-    // Open wide smoothly, snap shut crisply!
-    const open = 0.04 + 0.56 * (0.5 + 0.5 * Math.sin(phase));
-    const dOpen = 0.56 * 0.5 * Math.cos(phase) * freq * speedMult;
+    // Open wide and snap completely shut (crossing slightly like real shears!)
+    const open = -0.03 + 0.50 * (0.5 + 0.5 * Math.sin(phase));
+    const dOpen = 0.50 * 0.5 * Math.cos(phase) * freq * speedMult;
 
     // Blade angles measured from -PI/2 (pointing straight up)
     const leftAngle = -Math.PI / 2 - open;
@@ -40,7 +40,8 @@
 
     spawnInitial(world) {
       const r = world.config.ballRadius;
-      world.addBall(world.CX + (world.rng() - 0.5) * 45, world.CY - 190, (world.rng() - 0.5) * 90, 80, r, 0);
+      world.addBall(world.CX, world.CY - 60, (world.rng() - 0.5) * 40, 40, r, 0);
+      world.addBall(world.CX - 18, world.CY - 130, 15, 60, r, 3);
     },
 
     getColliders(world) {
@@ -82,12 +83,18 @@
         },
         // Pivot hub
         { type: 'circle', x: sc.pivotX, y: sc.pivotY, r: 30, role: 'anvil' },
-        // Short hazard base bar at bottom
+        // Wall-to-wall hazard base bar at bottom so zero balls trap underneath!
         {
           type: 'segment',
-          x1: sc.pivotX - 165, y1: sc.baseY,
-          x2: sc.pivotX + 165, y2: sc.baseY,
-          radius: 16, role: 'anvil',
+          x1: sc.pivotX - 360, y1: sc.baseY,
+          x2: sc.pivotX + 360, y2: sc.baseY,
+          radius: 22, role: 'anvil',
+        },
+        {
+          type: 'segment',
+          x1: sc.pivotX - 360, y1: sc.baseY + 56,
+          x2: sc.pivotX + 360, y2: sc.baseY + 56,
+          radius: 52, role: 'anvil',
         },
       ];
     },
@@ -103,8 +110,9 @@
         ctx.clip();
       }
 
-      // Short bottom hazard base bar
-      CAD.drawHazardRect(ctx, sc.pivotX - 170, sc.baseY - 14, 340, 28, 16);
+      // Solid wall-to-wall hazard base platform
+      CAD.drawSteelBar(ctx, sc.pivotX - R, sc.baseY, R * 2, R, { radius: 4 });
+      CAD.drawHazardRect(ctx, sc.pivotX - 340, sc.baseY - 14, 680, 28, 16);
 
       const drawHalf = (angle, flipSign) => {
         ctx.save();
@@ -123,7 +131,7 @@
         ctx.beginPath();
         ctx.arc(ringX, ringY, 44, 0, Math.PI * 2);
         ctx.lineWidth = 16;
-        ctx.strokeStyle = '#f5a623';
+        ctx.strokeStyle = CAD.getAccent();
         ctx.stroke();
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#11141a';
@@ -168,7 +176,7 @@
       drawHalf(sc.rightAngle, 1);
 
       // Central machined pivot bolt
-      CAD.drawPivotHub(ctx, sc.pivotX, sc.pivotY, 30, '#f5a623');
+      CAD.drawPivotHub(ctx, sc.pivotX, sc.pivotY, 30, CAD.getAccent());
 
       ctx.restore();
     },

@@ -122,7 +122,7 @@
       ctx.closePath();
       const wg = ctx.createLinearGradient(wDist - 40, -44, wDist + 42, 44);
       wg.addColorStop(0, '#ffd166');
-      wg.addColorStop(0.5, '#f5a623');
+      wg.addColorStop(0.5, CAD.getAccent());
       wg.addColorStop(1, '#b87209');
       ctx.fillStyle = wg;
       ctx.fill();
@@ -138,7 +138,7 @@
       ctx.restore();
 
       // Base pivot hub
-      CAD.drawPivotHub(ctx, m.pivotX, m.pivotY, 42, '#f5a623');
+      CAD.drawPivotHub(ctx, m.pivotX, m.pivotY, 42, CAD.getAccent());
 
       ctx.restore();
     },

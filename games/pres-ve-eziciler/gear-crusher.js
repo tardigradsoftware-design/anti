@@ -129,7 +129,7 @@
         ctx.lineTo(CX + sign * (R + 4), CY + 10);
         ctx.closePath();
         const wg = ctx.createLinearGradient(CX + sign * R, CY - 160, CX + sign * (R - 90), CY);
-        wg.addColorStop(0, '#f5a623');
+        wg.addColorStop(0, CAD.getAccent());
         wg.addColorStop(1, '#c47b0c');
         ctx.fillStyle = wg;
         ctx.fill();

@@ -11,7 +11,7 @@
     const anvilX = CX - 52;
     const anvilY = CY + R * 0.36;
 
-    const freq = 2.35;
+    const freq = 2.95;
     const raw = ((simPhase * freq) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     // Slow cam lift up, explosive gravity slam down!
     let lift = 0, dLift = 0;
@@ -25,8 +25,8 @@
       dLift = -(3 * u * u) / (Math.PI * 0.65) * freq * speedMult;
     }
 
-    const baseAngle = Math.PI - 0.53; // slams squarely onto anvil top
-    const maxLiftAngle = 0.82;
+    const baseAngle = Math.PI - 0.59; // slams squarely flush onto anvil top
+    const maxLiftAngle = 0.86;
     const angle = baseAngle + lift * maxLiftAngle;
     const omega = dLift * maxLiftAngle;
 
@@ -124,7 +124,7 @@
 
       // 2. Massive steel anvil block with yellow top striking strip
       CAD.drawSteelBar(ctx, h.anvilX - 155, h.anvilY - 14, 310, R * 0.72, { vertical: false, radius: 12, rivets: 5, rivetSize: 5 });
-      ctx.fillStyle = '#f5a623';
+      ctx.fillStyle = CAD.getAccent();
       ctx.fillRect(h.anvilX - 148, h.anvilY - 18, 296, 14);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#101319';
@@ -146,7 +146,7 @@
       ctx.restore();
 
       // 4. Pivot bearing hub
-      CAD.drawPivotHub(ctx, h.pivotX, h.pivotY, 44, '#f5a623');
+      CAD.drawPivotHub(ctx, h.pivotX, h.pivotY, 44, CAD.getAccent());
 
       ctx.restore();
     },

@@ -110,7 +110,7 @@
         // Steel shaft
         CAD.drawSteelBar(ctx, st.x - 12, CY - R - 10, 24, st.y - (CY - R - 10) - 12, { vertical: true, radius: 2 });
         // Cam collar on shaft
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.fillRect(st.x - 20, st.y - 98, 40, 18);
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = '#11141a';
@@ -121,14 +121,14 @@
           radius: 6, rivets: 3, rivetSize: 4.2,
         });
         // Yellow striking lip
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.fillRect(st.x - st.shoeW * 0.5 + 5, st.y + st.shoeH * 0.5 - 8, st.shoeW - 10, 6);
       }
 
       // Upper horizontal cam beam with yellow end-caps
       CAD.drawSteelBar(ctx, CX - 265, s.topBarY - 16, 530, 32, { radius: 6, rivets: 6, rivetSize: 4.2 });
       for (const ex of [CX - 275, CX + 255]) {
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.fillRect(ex, s.topBarY - 22, 20, 44);
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#11141a';

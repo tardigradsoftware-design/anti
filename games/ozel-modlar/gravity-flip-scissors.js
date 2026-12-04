@@ -51,7 +51,7 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#f5a623';
+      ctx.fillStyle = CAD.getAccent();
       ctx.font = '700 24px "Inter", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

@@ -23,7 +23,7 @@
     ];
 
     const rodLen = 188;
-    const anvilDist = 294; // matches max piston face distance closely!
+    const anvilDist = 318; // exact BDC pinch clearance against V-cradle!
 
     const pistons = dirs.map((d) => {
       const relX = pinX - crankX;
@@ -67,40 +67,43 @@
 
     spawnInitial(world) {
       const r = world.config.ballRadius;
-      world.addBall(world.CX - 130, world.CY - 120, 40, 80, r, 0);
+      // Drop straight into the active crushing pocket between piston crown & V-cradle
+      world.addBall(world.CX - 140, world.CY + 150, 20, 40, r, 0);
+      world.addBall(world.CX + 140, world.CY + 150, -20, 40, r, 2);
     },
 
     getColliders(world) {
       const v = getVTwin(world);
       const cols = [];
 
-      // Central crank hub
+      // Central crank hub + lower V-vertex splitter cone funneling balls under both piston crowns!
       cols.push({ type: 'circle', x: v.crankX, y: v.crankY, r: 58, role: 'anvil' });
+      cols.push({ type: 'circle', x: v.crankX, y: v.crankY + 345, r: 62, role: 'anvil' });
 
       for (const p of v.pistons) {
         const tx = -p.ay, ty = p.ax;
-        const headHalfW = 94;
+        const headHalfW = 104;
 
         // Moving piston crown striking face (mover!)
         cols.push({
           type: 'segment',
           x1: p.faceX - tx * headHalfW, y1: p.faceY - ty * headHalfW,
           x2: p.faceX + tx * headHalfW, y2: p.faceY + ty * headHalfW,
-          radius: 22, vx: p.vx, vy: p.vy, role: 'mover',
+          radius: 26, vx: p.vx, vy: p.vy, role: 'mover',
         });
 
         // Piston body cylinder sides
         cols.push({
           type: 'segment',
-          x1: p.px - tx * 60, y1: p.py - ty * 60,
-          x2: p.faceX - tx * 60, y2: p.faceY - ty * 60,
-          radius: 14, vx: p.vx, vy: p.vy, role: 'mover',
+          x1: p.px - tx * 62, y1: p.py - ty * 62,
+          x2: p.faceX - tx * 62, y2: p.faceY - ty * 62,
+          radius: 16, vx: p.vx, vy: p.vy, role: 'mover',
         });
         cols.push({
           type: 'segment',
-          x1: p.px + tx * 60, y1: p.py + ty * 60,
-          x2: p.faceX + tx * 60, y2: p.faceY + ty * 60,
-          radius: 14, vx: p.vx, vy: p.vy, role: 'mover',
+          x1: p.px + tx * 62, y1: p.py + ty * 62,
+          x2: p.faceX + tx * 62, y2: p.faceY + ty * 62,
+          radius: 16, vx: p.vx, vy: p.vy, role: 'mover',
         });
 
         // Connecting rod
@@ -110,12 +113,19 @@
           radius: 13, vx: p.vx * 0.5, vy: p.vy * 0.5, role: 'deflector',
         });
 
-        // Wide V-shaped hazard cradle anvil wall spanning seamlessly from center vertex to outer ring!
+        // Wide reinforced V-shaped hazard cradle anvil wall (solid backing prevents punch-through!)
         cols.push({
           type: 'segment',
-          x1: p.anvilX - tx * 210, y1: p.anvilY - ty * 210,
-          x2: p.anvilX + tx * 210, y2: p.anvilY + ty * 210,
-          radius: 20, role: 'anvil',
+          x1: p.anvilX - tx * 220, y1: p.anvilY - ty * 220,
+          x2: p.anvilX + tx * 220, y2: p.anvilY + ty * 220,
+          radius: 28, role: 'anvil',
+        });
+        // Solid lower backing block behind each V-wall so balls never slip underneath
+        cols.push({
+          type: 'segment',
+          x1: p.anvilX + p.ax * 58 - tx * 220, y1: p.anvilY + p.ay * 58 - ty * 220,
+          x2: p.anvilX + p.ax * 58 + tx * 220, y2: p.anvilY + p.ay * 58 + ty * 220,
+          radius: 48, role: 'anvil',
         });
       }
       return cols;
@@ -152,8 +162,10 @@
         ctx.fill();
         ctx.restore();
 
-        CAD.drawSteelCapsule(ctx, x1, y1, x2, y2, 30, { hazard: true, stripeW: 16 });
+        CAD.drawSteelCapsule(ctx, x1, y1, x2, y2, 32, { hazard: true, stripeW: 16 });
       }
+      // Central machined V-vertex steel splitter hub
+      CAD.drawPivotHub(ctx, v.crankX, v.crankY + 345, 58);
 
       // 2. Connecting rods (from crankpin to each piston wrist pin)
       for (const p of v.pistons) {
@@ -201,7 +213,7 @@
         // Wide golden-amber riveted striking plate flange (matching Splitworks V-Twin look!)
         const plateW = 196;
         const plateH = 22;
-        ctx.fillStyle = '#f5b800';
+        ctx.fillStyle = CAD.getAccent();
         ctx.beginPath();
         ctx.roundRect(-plateW / 2, 38, plateW, plateH, 5);
         ctx.fill();
@@ -218,7 +230,7 @@
       }
 
       // 4. Central rotating golden-ringed crank hub + eccentric counterweight pin
-      CAD.drawPivotHub(ctx, v.crankX, v.crankY, 58, '#f5a623');
+      CAD.drawPivotHub(ctx, v.crankX, v.crankY, 58, CAD.getAccent());
       // Crank arm highlight & pin
       CAD.drawSteelCapsule(ctx, v.crankX, v.crankY, v.pinX, v.pinY, 22, { radius: 9 });
       CAD.drawPivotHub(ctx, v.pinX, v.pinY, 18, '#ffd166');

@@ -20,11 +20,11 @@
       dt = (3 * u * u) / (Math.PI * 0.75) * freq * speedMult;
     }
 
-    const halfW = 352;
-    const slope = 84;
+    const halfW = 398;
+    const slope = 56;
     const anvilMidY = CY + R * 0.44;
-    const topMidY = CY - R * 0.45;
-    const botMidY = anvilMidY - 8;
+    const topMidY = CY - R * 0.44;
+    const botMidY = anvilMidY - 14;
     const bladeMidY = topMidY + t * (botMidY - topMidY);
     const bladeVy = dt * (botMidY - topMidY);
 
@@ -36,8 +36,8 @@
       anvilMidY,
       bx1: CX - halfW, by1: bladeMidY - slope * 0.5,
       bx2: CX + halfW, by2: bladeMidY + slope * 0.5,
-      ax1: CX - halfW - 45, ay1: anvilMidY - slope * 0.5,
-      ax2: CX + halfW + 45, ay2: anvilMidY + slope * 0.5,
+      ax1: CX - halfW - 20, ay1: anvilMidY - slope * 0.5,
+      ax2: CX + halfW + 20, ay2: anvilMidY + slope * 0.5,
     };
   }
 
@@ -46,7 +46,7 @@
     category: 'kesici-ve-bicaklar',
     name: 'Giyotin',
     badge: 'Klasik',
-    desc: 'Açılı ağır çelik giyotin bıçağı ve eğimli sarı-siyah kesim örsü.',
+    desc: 'Açılı ağır çelik giyotin bıçağı ve eğimli kesim örsü.',
     defaultQuestion: 'Giyotin {N} topu taşıyabilir mi?',
     defaults: { targetCount: 1000 },
 
@@ -56,42 +56,34 @@
     },
 
     getColliders(world) {
-      const { CX, CY, R } = world;
       const g = getGuillotine(world);
       return [
-        // Moving slanted cutting edge (full width, zero corner escape)
+        // Full-width moving slanted cutting edge (zero edge escape)
         {
           type: 'segment',
-          x1: g.bx1 - 12, y1: g.by1,
-          x2: g.bx2 + 12, y2: g.by2,
-          radius: 22, vx: 0, vy: g.bladeVy, role: 'mover',
+          x1: g.bx1, y1: g.by1,
+          x2: g.bx2, y2: g.by2,
+          radius: 26, vx: 0, vy: g.bladeVy, role: 'mover',
         },
-        // Blade carriage body
+        // Upper carriage body
         {
           type: 'segment',
-          x1: g.bx1 + 14, y1: g.bladeMidY - 90,
-          x2: g.bx2 - 14, y2: g.bladeMidY - 90,
-          radius: 26, vx: 0, vy: g.bladeVy, role: 'deflector',
+          x1: g.bx1, y1: g.bladeMidY - 82,
+          x2: g.bx2, y2: g.bladeMidY - 82,
+          radius: 38, vx: 0, vy: g.bladeVy, role: 'mover',
         },
-        // Vertical side guide rails
+        // Slanted lower hazard anvil + solid lower backing
         {
           type: 'segment',
-          x1: CX - g.halfW - 14, y1: CY - R,
-          x2: CX - g.halfW - 14, y2: g.ay1,
-          radius: 14, role: 'anvil',
+          x1: g.ax1, y1: g.ay1 + 16,
+          x2: g.ax2, y2: g.ay2 + 16,
+          radius: 24, role: 'anvil',
         },
         {
           type: 'segment',
-          x1: CX + g.halfW + 14, y1: CY - R,
-          x2: CX + g.halfW + 14, y2: g.ay2,
-          radius: 14, role: 'anvil',
-        },
-        // Slanted lower hazard anvil
-        {
-          type: 'segment',
-          x1: g.ax1, y1: g.ay1 + 14,
-          x2: g.ax2, y2: g.ay2 + 14,
-          radius: 18, role: 'anvil',
+          x1: g.ax1, y1: g.ay1 + 78,
+          x2: g.ax2, y2: g.ay2 + 78,
+          radius: 56, role: 'anvil',
         },
       ];
     },

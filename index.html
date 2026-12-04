@@ -162,13 +162,26 @@
         <!-- TAB 2: APPEARANCE -->
         <div id="tab-look" class="tab-pane">
           <div class="field">
-            <div class="field-head"><span>Top görünümü</span></div>
+            <div class="field-head"><span>Malzeme / Top dokusu</span></div>
             <div id="ball-style-group" class="seg-group">
-              <button class="seg-btn active" data-style="glossy" type="button">Parlak</button>
+              <button class="seg-btn active" data-style="crystal" type="button">Kristal</button>
+              <button class="seg-btn" data-style="stone" type="button">Doğal Taş</button>
+              <button class="seg-btn" data-style="diamond" type="button">Mücevher</button>
+              <button class="seg-btn" data-style="chrome" type="button">Krom</button>
+              <button class="seg-btn" data-style="glossy" type="button">Seramik</button>
               <button class="seg-btn" data-style="neon" type="button">Neon</button>
-              <button class="seg-btn" data-style="flat" type="button">Düz</button>
             </div>
           </div>
+
+          <label class="field">
+            <span class="field-head"><span>Makine metal teması (Özgün stil)</span></span>
+            <select id="sel-theme" class="select-input">
+              <option value="titanium">Titanyum &amp; Bakır (Özgün)</option>
+              <option value="carbon">Karbon &amp; Altın</option>
+              <option value="ice">Krom &amp; Buz Mavisi</option>
+              <option value="industrial">Endüstriyel Sarı</option>
+            </select>
+          </label>
 
           <div class="field">
             <div class="field-head"><span>Renk paleti</span></div>
@@ -176,13 +189,13 @@
           </div>
 
           <label class="field">
-            <span class="field-head"><span>Arka plan</span></span>
+            <span class="field-head"><span>Stüdyo arka planı</span></span>
             <select id="sel-bg" class="select-input">
+              <option value="obsidian">Obsidyen Stüdyo</option>
+              <option value="quarry">Maden Ocağı</option>
               <option value="midnight">Gece Yarısı</option>
-              <option value="graphite">Grafit</option>
-              <option value="espresso">Espresso</option>
-              <option value="forest">Orman</option>
-              <option value="plum">Erik</option>
+              <option value="graphite">Grafit Atölye</option>
+              <option value="emerald">Zümrüt Koyu</option>
             </select>
           </label>
         </div>
@@ -201,7 +214,7 @@
 
           <label class="field">
             <span class="field-head"><span>Özel soru metni ({N} = sayı)</span></span>
-            <input id="inp-question" class="text-input" type="text" placeholder="Motor {N} topu taşıyabilir mi?" />
+            <input id="inp-question" class="text-input" type="text" placeholder="Taş kırıcı {N} kayayı ezebilir mi?" />
           </label>
 
           <label class="check-row">
@@ -215,10 +228,11 @@
           </label>
 
           <label class="field">
-            <span class="field-head"><span>Ses efekti paketi</span></span>
+            <span class="field-head"><span>Ses efekti paketi (Özgün ASMR)</span></span>
             <select id="sel-sound" class="select-input">
               <option value="pop">Klasik Pop</option>
-              <option value="glass">Cam</option>
+              <option value="stone">Taş Kırma (ASMR)</option>
+              <option value="glass">Kristal Cam</option>
               <option value="wood">Ahşap</option>
               <option value="bubble">Baloncuk</option>
               <option value="bell">Çan</option>
@@ -275,25 +289,31 @@
   <script src="assets/js/core/exporter.js"></script>
   <script src="assets/js/core/engine.js"></script>
 
-  <!-- Category 1: Pres & Eziciler -->
+  <!-- Category 1: Taş & Maden Kırma -->
+  <script src="games/tas-ve-maden/jaw-stone-crusher.js"></script>
+  <script src="games/tas-ve-maden/cone-ore-crusher.js"></script>
+  <script src="games/tas-ve-maden/diamond-roller-mill.js"></script>
+  <script src="games/tas-ve-maden/hydraulic-boulder-breaker.js"></script>
+
+  <!-- Category 2: Pres & Eziciler -->
   <script src="games/pres-ve-eziciler/hydraulic-press.js"></script>
   <script src="games/pres-ve-eziciler/stamp-mill.js"></script>
   <script src="games/pres-ve-eziciler/trip-hammer.js"></script>
   <script src="games/pres-ve-eziciler/gear-crusher.js"></script>
 
-  <!-- Category 2: Kesici & Bıçaklar -->
+  <!-- Category 3: Kesici & Bıçaklar -->
   <script src="games/kesici-ve-bicaklar/guillotine.js"></script>
   <script src="games/kesici-ve-bicaklar/giant-scissors.js"></script>
   <script src="games/kesici-ve-bicaklar/camera-iris.js"></script>
   <script src="games/kesici-ve-bicaklar/spinning-pinwheels.js"></script>
 
-  <!-- Category 3: Motor & Mekanizmalar -->
+  <!-- Category 4: Motor & Mekanizmalar -->
   <script src="games/motor-ve-mekanizmalar/v-twin-engine.js"></script>
   <script src="games/motor-ve-mekanizmalar/giant-metronome.js"></script>
   <script src="games/motor-ve-mekanizmalar/radial-engine.js"></script>
   <script src="games/motor-ve-mekanizmalar/three-jaw-chuck.js"></script>
 
-  <!-- Category 4: Özel Viral Modlar -->
+  <!-- Category 5: Özel Viral Modlar -->
   <script src="games/ozel-modlar/giant-ball-press.js"></script>
   <script src="games/ozel-modlar/gravity-flip-scissors.js"></script>
   <script src="games/ozel-modlar/steel-rams.js"></script>

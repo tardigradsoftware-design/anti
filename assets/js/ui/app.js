@@ -3,8 +3,8 @@
   const $ = (id) => document.getElementById(id);
 
   let engine = null;
-  let activeCategoryId = 'motor-ve-mekanizmalar';
-  let activeMachineId = 'v-twin-engine';
+  let activeCategoryId = 'tas-ve-maden';
+  let activeMachineId = 'jaw-stone-crusher';
   let exportAbort = null;
 
   function init() {
@@ -16,8 +16,8 @@
     renderPalettes();
     bindControls();
 
-    // Load default flagship Viral machine (V-Twin Motor)
-    selectMachine('v-twin-engine', false);
+    // Start on flagship original Stone Crusher
+    selectMachine('jaw-stone-crusher', false);
     engine.start();
   }
 
@@ -169,7 +169,8 @@
     $('rng-cooldown').value = c.cooldown;
     $('val-cooldown').textContent = `${Number(c.cooldown).toFixed(2)}x`;
 
-    $('sel-bg').value = c.background || 'midnight';
+    $('sel-bg').value = c.background || 'obsidian';
+    $('sel-theme').value = c.machineTheme || 'titanium';
     $('sel-sound').value = c.soundPack || 'pop';
 
     document.querySelectorAll('#palette-grid .palette-btn').forEach((b) => {
@@ -272,6 +273,7 @@
 
     // Appearance
     $('sel-bg').onchange = (e) => engine.updateConfig({ background: e.target.value }, false);
+    $('sel-theme').onchange = (e) => engine.updateConfig({ machineTheme: e.target.value }, false);
     document.querySelectorAll('#ball-style-group .seg-btn').forEach((btn) => {
       btn.onclick = () => {
         engine.updateConfig({ ballStyle: btn.dataset.style }, false);

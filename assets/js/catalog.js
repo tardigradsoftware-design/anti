@@ -1,6 +1,14 @@
-// Category Folder Registry & Machine Catalog
+// Category Folder Registry & Machine Catalog (5 Clean Category Folders · 20 Machines)
 (function () {
   const CATEGORIES = [
+    {
+      id: 'tas-ve-maden',
+      folder: 'games/tas-ve-maden',
+      name: 'Taş & Maden Kırma',
+      short: 'Taş & Maden',
+      icon: 'stone',
+      machines: ['jaw-stone-crusher', 'cone-ore-crusher', 'hydraulic-boulder-breaker', 'diamond-roller-mill'],
+    },
     {
       id: 'pres-ve-eziciler',
       folder: 'games/pres-ve-eziciler',

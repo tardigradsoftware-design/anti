@@ -8,11 +8,11 @@
     const count = 5;
     const omega = 3.2 * speedMult;
     const theta = simPhase * 3.2;
-    const starRot = simPhase * 0.45; // slow tumbling radial star sweeps the entire ring!
-    const crankR = 76;
+    const starRot = simPhase * 0.75; // smooth tumbling radial star sweeps the entire ring!
+    const crankR = 78;
     const pinX = CX + Math.cos(theta) * crankR;
     const pinY = CY + Math.sin(theta) * crankR;
-    const rodLen = 292;
+    const rodLen = 308;
 
     const pistons = [];
     for (let i = 0; i < count; i++) {
@@ -32,7 +32,7 @@
 
       const px = CX + ax * dist;
       const py = CY + ay * dist;
-      const faceDist = Math.min(R - 12, dist + 46);
+      const faceDist = Math.min(R - 4, dist + 46);
       pistons.push({
         a, ax, ay, dist,
         px, py,
@@ -52,11 +52,12 @@
     badge: 'Viral',
     desc: 'Yıldız dizilimli 5 piston sırayla dış çelik halkaya vurarak topları böler.',
     defaultQuestion: 'Radyal motor {N} topu taşıyabilir mi?',
-    defaults: { targetCount: 1400, palette: 'sunset', ballStyle: 'glossy' },
+    defaults: { targetCount: 1400, pace: 1.05, palette: 'ember', ballStyle: 'chrome' },
 
     spawnInitial(world) {
       const r = world.config.ballRadius;
       world.addBall(world.CX + 130, world.CY - 220, -40, 60, r, 0);
+      world.addBall(world.CX - 180, world.CY + 180, 40, -60, r, 3);
     },
 
     getColliders(world) {
@@ -68,9 +69,9 @@
         const tx = -p.ay, ty = p.ax;
         cols.push({
           type: 'segment',
-          x1: p.faceX - tx * 58, y1: p.faceY - ty * 58,
-          x2: p.faceX + tx * 58, y2: p.faceY + ty * 58,
-          radius: 20, vx: p.vx, vy: p.vy, role: 'mover',
+          x1: p.faceX - tx * 78, y1: p.faceY - ty * 78,
+          x2: p.faceX + tx * 78, y2: p.faceY + ty * 78,
+          radius: 22, vx: p.vx, vy: p.vy, role: 'mover',
         });
         cols.push({
           type: 'segment',
@@ -107,7 +108,7 @@
         CAD.drawPivotHub(ctx, 0, 0, 14, '#a7b0bf');
 
         // Yellow striking crown
-        ctx.fillStyle = '#f5a623';
+        ctx.fillStyle = CAD.getAccent();
         ctx.beginPath();
         ctx.roundRect(-64, 34, 128, 18, 5);
         ctx.fill();
@@ -121,7 +122,7 @@
       }
 
       // Central hub & crankpin
-      CAD.drawPivotHub(ctx, CX, CY, 56, '#f5a623');
+      CAD.drawPivotHub(ctx, CX, CY, 56, CAD.getAccent());
       CAD.drawSteelCapsule(ctx, CX, CY, rad.pinX, rad.pinY, 20, { radius: 8 });
       CAD.drawPivotHub(ctx, rad.pinX, rad.pinY, 17, '#ffd166');
 

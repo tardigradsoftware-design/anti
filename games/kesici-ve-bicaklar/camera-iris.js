@@ -6,16 +6,16 @@
   function getIris(world) {
     const { CX, CY, R, simPhase, speedMult } = world;
     const blades = 8;
-    const freq = 1.65;
+    const freq = 1.95;
     const phase = simPhase * freq;
     // Aperture cycles between wide open and tight crushing pinch!
     const close = 0.5 - 0.5 * Math.cos(phase);
     const dClose = 0.5 * Math.sin(phase) * freq * speedMult;
 
     const pivotR = R - 18;
-    const bladeLen = R * 0.88;
-    const baseTilt = 0.36; // wide open angle
-    const closeSpan = 0.72; // swings inward toward center!
+    const bladeLen = R * 0.90;
+    const baseTilt = 0.34;
+    const closeSpan = 0.82; // closes tightly at center!
     const swing = baseTilt + close * closeSpan;
     const omega = dClose * closeSpan;
     const slowSpin = simPhase * 0.28;
@@ -104,13 +104,13 @@
         ctx.moveTo(10, -14);
         ctx.quadraticCurveTo(iris.bladeLen * 0.52, -30, iris.bladeLen - 2, -6);
         ctx.lineWidth = 3.2;
-        ctx.strokeStyle = '#f5a623';
+        ctx.strokeStyle = CAD.getAccent();
         ctx.stroke();
 
         ctx.restore();
 
         // Outer hinge pin rivet
-        CAD.drawPivotHub(ctx, b.px, b.py, 15, '#f5a623');
+        CAD.drawPivotHub(ctx, b.px, b.py, 15, CAD.getAccent());
       }
 
       ctx.restore();
