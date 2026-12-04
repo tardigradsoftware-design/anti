@@ -1,6 +1,22 @@
-// Category Folder Registry & Machine Catalog (5 Clean Category Folders · 20 Machines)
+// Category Folder Registry & Machine Catalog (7 Clean Category Folders · 28 Viral Games)
 (function () {
   const CATEGORIES = [
+    {
+      id: '3d-kesim-studyo',
+      folder: 'games/3d-kesim-studyo',
+      name: '3D Kesim Stüdyosu',
+      short: '3D Stüdyo',
+      icon: 'cube',
+      machines: ['cube-slicer-3d', 'air-slicer-3d', 'cup-shuffle-3d'],
+    },
+    {
+      id: 'viral-oyunlar',
+      folder: 'games/viral-oyunlar',
+      name: 'Viral Fizik & Arena',
+      short: 'Viral Arena',
+      icon: 'viral',
+      machines: ['spin-arena', 'glass-press', 'planet-merge', 'pixel-guess', 'country-line-war'],
+    },
     {
       id: 'tas-ve-maden',
       folder: 'games/tas-ve-maden',

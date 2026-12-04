@@ -1,5 +1,5 @@
 // TRD ASMR Studio — Network-First Service Worker (PWA Install + Always Fresh Updates)
-const CACHE_NAME = 'trd-studio-v2';
+const CACHE_NAME = 'trd-studio-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

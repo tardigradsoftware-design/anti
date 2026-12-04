@@ -1,6 +1,50 @@
-// Deterministic 1080x1920 60fps MP4 Exporter (WebCodecs H.264 + AAC via bundled Mp4Muxer)
-// Falls back cleanly to MediaRecorder if WebCodecs is unavailable.
+// Deterministic 1080x1920 60fps MP4 Exporter (WebCodecs H.264 + AAC via Mp4Muxer + MediaRecorder fallback)
+// Works cleanly for ALL 2D Physics Machines AND 3D Three.js Scenes — EVEN IF NEVER PLAYED/WATCHED!
 (function () {
+  function createExportRunner(machineDef, config, seed) {
+    if (machineDef.isCustom && machineDef.createSession) {
+      const session = machineDef.createSession(Object.assign({}, config), seed, true);
+      return {
+        step(dt) { return session.step(dt) || []; },
+        render(ctx) { session.render(ctx, 1080, 1920, config); },
+        isDone() { return !!(session.isFinished && session.isFinished()); },
+        getStatusText(frame, fps) {
+          const st = session.getStats ? session.getStats() : null;
+          return st && st.label ? `${(frame / fps).toFixed(1)} sn · ${st.label}` : `${(frame / fps).toFixed(1)} sn`;
+        },
+        getProgressHint(frame, maxFrames) {
+          const st = session.getStats ? session.getStats() : null;
+          if (st && typeof st.progress === 'number') return Math.min(88, Math.round(st.progress * 88));
+          return Math.min(88, Math.round((frame / maxFrames) * 88));
+        },
+        dispose() { if (session.dispose) session.dispose(); },
+      };
+    }
+
+    const world = new window.TRD.PhysicsWorld(machineDef, config, seed);
+    let afterBreak = 0;
+    const postBreakFrames = 156; // 2.6s climax after ring break
+    return {
+      step(dt) {
+        const evs = world.step(dt);
+        if (world.broken) afterBreak++;
+        return evs;
+      },
+      render(ctx) { window.TRD.renderer.renderFrame(ctx, world, config); },
+      isDone() { return world.broken && afterBreak >= postBreakFrames; },
+      getStatusText(frame, fps) {
+        return `${(frame / fps).toFixed(1)} sn · ${world.balls.length} top`;
+      },
+      getProgressHint(frame, maxFrames) {
+        const est = world.broken
+          ? frame + (postBreakFrames - afterBreak)
+          : Math.max(frame + 120, Math.min(maxFrames, Math.round(maxFrames * 0.72)));
+        return Math.min(88, Math.round((frame / est) * 88));
+      },
+      dispose() {},
+    };
+  }
+
   async function exportVideo({ machineDef, config, seed, maxDuration = 35, onProgress, signal }) {
     const useWebCodecs = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined';
 
@@ -16,20 +60,13 @@
   }
 
   async function exportWebCodecsMP4({ machineDef, config, seed, maxDuration, onProgress, signal }) {
-    const W = 1080;
-    const H = 1920;
-    const FPS = 60;
-    const sampleRate = 48000;
+    const W = 1080, H = 1920, FPS = 60, sampleRate = 48000;
 
-    // Check AAC AudioEncoder support
     let hasAudioEncoder = false;
     if (typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {
       try {
         const sup = await AudioEncoder.isConfigSupported({
-          codec: 'mp4a.40.2',
-          sampleRate,
-          numberOfChannels: 2,
-          bitrate: 192000,
+          codec: 'mp4a.40.2', sampleRate, numberOfChannels: 2, bitrate: 192000,
         });
         hasAudioEncoder = !!(sup && sup.supported);
       } catch (_) {}
@@ -48,7 +85,6 @@
       error: (e) => { encoderError = e; },
     });
 
-    // Pick best supported H.264 AVC profile
     const codecsToTry = ['avc1.64002a', 'avc1.4d002a', 'avc1.42002a'];
     let chosenCodec = codecsToTry[0];
     for (const c of codecsToTry) {
@@ -61,83 +97,71 @@
     }
 
     videoEncoder.configure({
-      codec: chosenCodec,
-      width: W,
-      height: H,
-      bitrate: 10_000_000,
-      framerate: FPS,
+      codec: chosenCodec, width: W, height: H, bitrate: 10_000_000, framerate: FPS,
     });
 
-    // Offscreen 1080x1920 render canvas
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d', { alpha: false });
 
-    // Create deterministic cloned physics world with the EXACT same seed
-    const world = new window.TRD.PhysicsWorld(machineDef, config, seed);
+    const runner = createExportRunner(machineDef, config, seed);
     const maxFrames = Math.floor(maxDuration * FPS);
-    const postBreakFrames = Math.floor(2.6 * FPS);
-    let afterBreak = 0;
     let frame = 0;
     const allAudioEvents = [];
 
-    if (onProgress) onProgress({ pct: 1, phase: 'Kareler işleniyor (1080×1920 @ 60fps)...', frame: 0 });
+    try {
+      if (onProgress) onProgress({ pct: 1, phase: 'Hazırlanıyor (1080×1920 @ 60fps)...', frame: 0 });
 
-    while (frame < maxFrames) {
-      if (signal && signal.aborted) {
-        videoEncoder.close();
-        const ab = new Error('İptal edildi');
-        ab.name = 'AbortError';
-        throw ab;
+      while (frame < maxFrames) {
+        if (signal && signal.aborted) {
+          videoEncoder.close();
+          const ab = new Error('İptal edildi');
+          ab.name = 'AbortError';
+          throw ab;
+        }
+        if (encoderError) throw encoderError;
+
+        const evs = runner.step(1 / FPS);
+        for (let i = 0; i < evs.length; i++) {
+          const ev = Object.assign({}, evs[i]);
+          if (ev.t == null) ev.t = frame / FPS;
+          allAudioEvents.push(ev);
+        }
+
+        runner.render(ctx);
+
+        const timestamp = Math.round((frame * 1_000_000) / FPS);
+        const vf = new VideoFrame(canvas, { timestamp, duration: Math.round(1_000_000 / FPS) });
+        videoEncoder.encode(vf, { keyFrame: frame % 120 === 0 });
+        vf.close();
+
+        if (videoEncoder.encodeQueueSize > 8) {
+          await new Promise((r) => setTimeout(r, 8));
+        } else if (frame % 4 === 0) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
+        frame++;
+        if (runner.isDone()) break;
+
+        if (onProgress && frame % 4 === 0) {
+          onProgress({
+            pct: runner.getProgressHint(frame, maxFrames),
+            phase: `Render: ${runner.getStatusText(frame, FPS)}`,
+            frame,
+          });
+        }
       }
-      if (encoderError) throw encoderError;
-
-      const evs = world.step(1 / FPS);
-      for (let i = 0; i < evs.length; i++) {
-        allAudioEvents.push(Object.assign({}, evs[i]));
-      }
-
-      window.TRD.renderer.renderFrame(ctx, world, config);
-
-      const timestamp = Math.round((frame * 1_000_000) / FPS);
-      const vf = new VideoFrame(canvas, { timestamp, duration: Math.round(1_000_000 / FPS) });
-      videoEncoder.encode(vf, { keyFrame: frame % 120 === 0 });
-      vf.close();
-
-      // Backpressure so memory never spikes on mobile
-      if (videoEncoder.encodeQueueSize > 10) {
-        await new Promise((r) => setTimeout(r, 8));
-      } else if (frame % 6 === 0) {
-        await new Promise((r) => setTimeout(r, 0));
-      }
-
-      frame++;
-
-      if (world.broken) {
-        afterBreak++;
-        if (afterBreak >= postBreakFrames) break;
-      }
-
-      if (onProgress && frame % 4 === 0) {
-        const estTotal = world.broken
-          ? frame + (postBreakFrames - afterBreak)
-          : Math.max(frame + 120, Math.min(maxFrames, Math.round(maxFrames * 0.72)));
-        const pct = Math.min(88, Math.round((frame / estTotal) * 88));
-        onProgress({
-          pct,
-          phase: `Video render: ${(frame / FPS).toFixed(1)} sn (${world.balls.length} top)`,
-          frame,
-        });
-      }
+    } finally {
+      runner.dispose();
     }
 
     if (onProgress) onProgress({ pct: 90, phase: 'Video kodlaması tamamlanıyor...' });
     await videoEncoder.flush();
     videoEncoder.close();
 
-    // Render and encode synchronized stereo AAC audio track
-    const totalDur = frame / FPS;
+    const totalDur = Math.max(0.5, frame / FPS);
     if (hasAudioEncoder) {
       if (onProgress) onProgress({ pct: 93, phase: 'Ses efekti senkronize ediliyor...' });
       const audioBuffer = await window.TRD.audio.renderOfflineTrack(allAudioEvents, totalDur, sampleRate);
@@ -146,10 +170,7 @@
         error: (e) => { console.warn('AudioEncoder error:', e); },
       });
       audioEncoder.configure({
-        codec: 'mp4a.40.2',
-        sampleRate,
-        numberOfChannels: 2,
-        bitrate: 192000,
+        codec: 'mp4a.40.2', sampleRate, numberOfChannels: 2, bitrate: 192000,
       });
 
       const ch0 = audioBuffer.getChannelData(0);
@@ -177,11 +198,11 @@
       audioEncoder.close();
     }
 
-    if (onProgress) onProgress({ pct: 98, phase: 'MP4 dosyası hazırlanıyor...' });
+    if (onProgress) onProgress({ pct: 98, phase: 'MP4 dosyası paketleniyor...' });
     muxer.finalize();
     const { buffer } = muxer.target;
     const blob = new Blob([buffer], { type: 'video/mp4' });
-    return { blob, ext: 'mp4', duration: totalDur, frames: frame, finalBalls: world.breakCount || world.balls.length };
+    return { blob, ext: 'mp4', duration: totalDur, frames: frame };
   }
 
   async function exportMediaRecorderFallback({ machineDef, config, seed, maxDuration, onProgress, signal }) {
@@ -210,43 +231,42 @@
       recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
     });
 
-    const world = new window.TRD.PhysicsWorld(machineDef, config, seed);
+    const runner = createExportRunner(machineDef, config, seed);
     recorder.start(250);
 
     const startMs = performance.now();
     let frame = 0;
-    let afterBreak = 0;
     const maxFrames = Math.floor(maxDuration * FPS);
 
-    while (frame < maxFrames) {
-      if (signal && signal.aborted) {
-        recorder.stop();
-        const ab = new Error('İptal edildi');
-        ab.name = 'AbortError';
-        throw ab;
+    try {
+      while (frame < maxFrames) {
+        if (signal && signal.aborted) {
+          recorder.stop();
+          const ab = new Error('İptal edildi');
+          ab.name = 'AbortError';
+          throw ab;
+        }
+        runner.step(1 / FPS);
+        runner.render(ctx);
+        frame++;
+        if (runner.isDone()) break;
+        if (onProgress && frame % 6 === 0) {
+          onProgress({
+            pct: runner.getProgressHint(frame, maxFrames),
+            phase: `Canlı kayıt: ${runner.getStatusText(frame, FPS)}`,
+            frame,
+          });
+        }
+        const wait = (frame / FPS) * 1000 - (performance.now() - startMs);
+        await new Promise((r) => setTimeout(r, Math.max(0, wait)));
       }
-      world.step(1 / FPS);
-      window.TRD.renderer.renderFrame(ctx, world, config);
-      frame++;
-      if (world.broken) {
-        afterBreak++;
-        if (afterBreak >= FPS * 2.4) break;
-      }
-      if (onProgress && frame % 6 === 0) {
-        onProgress({
-          pct: Math.min(95, Math.round((frame / maxFrames) * 95)),
-          phase: `Canlı kayıt: ${(frame / FPS).toFixed(1)} sn`,
-          frame,
-        });
-      }
-      const targetElapsed = (frame / FPS) * 1000;
-      const wait = targetElapsed - (performance.now() - startMs);
-      await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+    } finally {
+      runner.dispose();
     }
 
     recorder.stop();
     const blob = await done;
-    return { blob, ext, duration: frame / FPS, frames: frame, finalBalls: world.breakCount || world.balls.length };
+    return { blob, ext, duration: frame / FPS, frames: frame };
   }
 
   function triggerDownload(blob, filename) {

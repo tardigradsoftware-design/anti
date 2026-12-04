@@ -1,7 +1,7 @@
 // Procedural Web Audio Engine — Real-time + Deterministic OfflineAudioContext Export
-// Rule 16: Every sound corresponds to a visible physical hit; clean silence between hits.
+// Supports Splitworks machines, Stone ASMR, 3D Knife Chops, Marimba/Piano Scales, Roulette Ticks & Laser Snips
 (function () {
-  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+  const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   const SOUND_PACKS = [
     { id: 'pop', name: 'Klasik Pop' },
@@ -12,59 +12,225 @@
     { id: 'bell', name: 'Çan' },
   ];
 
-  // Shared synthesis function works identically on AudioContext and OfflineAudioContext
+  // Shared deterministic noise buffer helper
+  function makeNoiseBuffer(ctx, dur, decayPow = 2.0) {
+    const len = Math.max(64, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let seed = 1337;
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 16807) % 2147483647;
+      const rnd = (seed / 1073741823.5) - 1;
+      data[i] = rnd * Math.pow(1 - i / len, decayPow);
+    }
+    return buf;
+  }
+
   function scheduleSound(ctx, dest, ev, time) {
     const pack = ev.pack || 'pop';
-    const intensity = Math.min(1, Math.max(0.15, ev.intensity ?? 0.7));
+    const intensity = Math.min(1, Math.max(0.12, ev.intensity ?? 0.72));
     const variant = ev.variant ?? 0.5;
+    const t = Math.max(0.001, time);
 
-    if (ev.type === 'shatter') {
-      // Heavy metallic ring burst + crisp glass/steel crunch
-      const dur = 0.65;
-      const bufSize = Math.floor(ctx.sampleRate * dur);
-      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) {
-        const env = Math.pow(1 - i / bufSize, 1.8);
-        data[i] = (Math.random() * 2 - 1) * env;
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
+    // 1. Crisp 3D Chef Knife Chop on Wood Cutting Board
+    if (ev.type === 'chop') {
+      // Woody thock on cutting board
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const f = 155 + variant * 65 + (ev.pitchBoost || 0) * 120;
+      osc.frequency.setValueAtTime(f * 1.45, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.036);
+      g.gain.setValueAtTime(0.32 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.046);
+
+      // Crisp slicing blade-through-flesh transient
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, 0.045, 2.2);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1400, time);
-      bp.frequency.exponentialRampToValueAtTime(320, time + dur);
-      bp.Q.value = 0.9;
+      bp.frequency.value = 2600 + variant * 1800;
+      bp.Q.value = 1.4;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.45, time);
-      ng.gain.exponentialRampToValueAtTime(0.001, time + dur);
-      noise.connect(bp).connect(ng).connect(dest);
-      noise.start(time);
+      ng.gain.setValueAtTime(0.24 * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.044);
+      src.connect(bp).connect(ng).connect(dest);
+      src.start(t);
+      return;
+    }
 
-      // Deep sub-bass boom
+    // 2. Fragment Cascade / Crunchy Crumble Whoosh
+    if (ev.type === 'whoosh') {
+      const dur = 0.42;
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, dur, 1.5);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, t);
+      bp.frequency.exponentialRampToValueAtTime(520, t + dur);
+      bp.Q.value = 0.85;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.34 * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(bp).connect(ng).connect(dest);
+      src.start(t);
+      return;
+    }
+
+    // 3. Ascending Musical Marimba / Kalimba Note (Planet Merge, 25k Cuts, Pixel Fruit)
+    if (ev.type === 'marimba' || ev.type === 'piano') {
+      const idx = ev.noteIdx != null
+        ? Math.abs(Math.floor(ev.noteIdx)) % PENTATONIC.length
+        : Math.floor((ev.pitchBoost || variant) * PENTATONIC.length) % PENTATONIC.length;
+      const freq = PENTATONIC[idx] * (ev.octave || 1);
+
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = ev.type === 'piano' ? 'triangle' : 'sine';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * (ev.type === 'piano' ? 2.0 : 3.98), t);
+
+      const dur = ev.type === 'piano' ? 0.22 : 0.16;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.24 * intensity, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.08 * intensity, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.45);
+
+      osc.connect(g).connect(dest);
+      osc2.connect(g2).connect(dest);
+      osc.start(t);
+      osc2.start(t);
+      osc.stop(t + dur + 0.01);
+      osc2.stop(t + dur + 0.01);
+      return;
+    }
+
+    // 4. Mechanical Wheel Tick (Every Spin Roulette / Cup Shuffle)
+    if (ev.type === 'tick') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const f = 780 + variant * 280 + (ev.pitchBoost || 0) * 350;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.022);
+      g.gain.setValueAtTime(0.20 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.026);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.03);
+      return;
+    }
+
+    // 5. Crisp Laser / String Snip (Country Line War)
+    if (ev.type === 'snip') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const f = 920 + variant * 850 + (ev.pitchBoost || 0) * 400;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.028);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f * 1.2;
+      bp.Q.value = 3.0;
+      g.gain.setValueAtTime(0.16 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
+      osc.connect(bp).connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.036);
+      return;
+    }
+
+    // 6. Heavy Hydraulic Impact Boom (Every Spin ram / Glass Press / Elimination)
+    if (ev.type === 'boom') {
       const sub = ctx.createOscillator();
       const sg = ctx.createGain();
       sub.type = 'sine';
-      sub.frequency.setValueAtTime(135, time);
-      sub.frequency.exponentialRampToValueAtTime(36, time + 0.42);
-      sg.gain.setValueAtTime(0.55, time);
-      sg.gain.exponentialRampToValueAtTime(0.001, time + 0.45);
+      sub.frequency.setValueAtTime(140, t);
+      sub.frequency.exponentialRampToValueAtTime(34, t + 0.28);
+      sg.gain.setValueAtTime(0.50 * intensity, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
       sub.connect(sg).connect(dest);
-      sub.start(time);
-      sub.stop(time + 0.46);
+      sub.start(t);
+      sub.stop(t + 0.32);
 
-      // Metallic ring resonance
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, 0.16, 2.2);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 900;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.28 * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      src.connect(lp).connect(ng).connect(dest);
+      src.start(t);
+      return;
+    }
+
+    // 7. Victory Fanfare Chord
+    if (ev.type === 'fanfare') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const st = t + idx * 0.06;
+        osc.frequency.setValueAtTime(f, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(0.18, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.65);
+        osc.connect(g).connect(dest);
+        osc.start(st);
+        osc.stop(st + 0.68);
+      });
+      return;
+    }
+
+    // 8. Heavy Metallic / Glass Ring Shatter
+    if (ev.type === 'shatter') {
+      const dur = 0.65;
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, dur, 1.8);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1450, t);
+      bp.frequency.exponentialRampToValueAtTime(320, t + dur);
+      bp.Q.value = 0.9;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.45, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(bp).connect(ng).connect(dest);
+      src.start(t);
+
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(135, t);
+      sub.frequency.exponentialRampToValueAtTime(36, t + 0.42);
+      sg.gain.setValueAtTime(0.55, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      sub.connect(sg).connect(dest);
+      sub.start(t);
+      sub.stop(t + 0.46);
+
       [620, 945, 1480].forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(f, time + idx * 0.015);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.88, time + 0.35);
-        g.gain.setValueAtTime(0.12, time + idx * 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, time + 0.36);
+        osc.frequency.setValueAtTime(f, t + idx * 0.015);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.88, t + 0.35);
+        g.gain.setValueAtTime(0.12, t + idx * 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
         osc.connect(g).connect(dest);
-        osc.start(time + idx * 0.015);
-        osc.stop(time + 0.38);
+        osc.start(t + idx * 0.015);
+        osc.stop(t + 0.38);
       });
       return;
     }
@@ -74,16 +240,16 @@
       const g = ctx.createGain();
       osc.type = 'sawtooth';
       const f = 900 + variant * 600;
-      osc.frequency.setValueAtTime(f, time);
-      osc.frequency.exponentialRampToValueAtTime(220, time + 0.055);
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(220, t + 0.055);
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
       hp.frequency.value = 450;
-      g.gain.setValueAtTime(0.14 * intensity, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+      g.gain.setValueAtTime(0.14 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
       osc.connect(hp).connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.065);
+      osc.start(t);
+      osc.stop(t + 0.065);
       return;
     }
 
@@ -91,65 +257,55 @@
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(105 + variant * 25, time);
-      osc.frequency.exponentialRampToValueAtTime(42, time + 0.08);
-      g.gain.setValueAtTime(0.18 * intensity, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+      osc.frequency.setValueAtTime(105 + variant * 25, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.08);
+      g.gain.setValueAtTime(0.18 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
       osc.connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.095);
+      osc.start(t);
+      osc.stop(t + 0.095);
       return;
     }
 
-    // Default: 'pop' (ball crush / split)
+    // Default: 'pop' (ball/stone crush & split)
     if (pack === 'stone') {
-      // Crisp rocky mineral crack + granular crunch (100% original procedural ASMR!)
       const dur = 0.068;
-      const bufLen = Math.floor(ctx.sampleRate * dur);
-      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        const env = Math.pow(1 - i / bufLen, 2.4);
-        d[i] = (Math.random() * 2 - 1) * env;
-      }
       const src = ctx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = makeNoiseBuffer(ctx, dur, 2.4);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.value = 1100 + variant * 1400 + (ev.pitchBoost || 0) * 600;
       bp.Q.value = 1.6;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.32 * intensity, time);
-      ng.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      ng.gain.setValueAtTime(0.32 * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
       src.connect(bp).connect(ng).connect(dest);
-      src.start(time);
+      src.start(t);
 
-      // Dense rocky body tap
       const tap = ctx.createOscillator();
       const tg = ctx.createGain();
       tap.type = 'triangle';
       const bf = 175 + variant * 140;
-      tap.frequency.setValueAtTime(bf * 1.4, time);
-      tap.frequency.exponentialRampToValueAtTime(bf * 0.55, time + 0.032);
-      tg.gain.setValueAtTime(0.24 * intensity, time);
-      tg.gain.exponentialRampToValueAtTime(0.001, time + 0.036);
+      tap.frequency.setValueAtTime(bf * 1.4, t);
+      tap.frequency.exponentialRampToValueAtTime(bf * 0.55, t + 0.032);
+      tg.gain.setValueAtTime(0.24 * intensity, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.036);
       tap.connect(tg).connect(dest);
-      tap.start(time);
-      tap.stop(time + 0.04);
+      tap.start(t);
+      tap.stop(t + 0.04);
     } else if (pack === 'pop') {
-      // Crisp, tactile Splitworks-style dry pop
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       const base = 260 + variant * 340 + (ev.pitchBoost || 0) * 260;
-      osc.frequency.setValueAtTime(base * 1.65, time);
-      osc.frequency.exponentialRampToValueAtTime(base * 0.48, time + 0.042);
-      g.gain.setValueAtTime(0.001, time);
-      g.gain.linearRampToValueAtTime(0.24 * intensity, time + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.048);
+      osc.frequency.setValueAtTime(base * 1.65, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.48, t + 0.042);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.24 * intensity, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
       osc.connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.052);
+      osc.start(t);
+      osc.stop(t + 0.052);
     } else if (pack === 'glass') {
       const f = 1400 + variant * 1100 + (ev.pitchBoost || 0) * 500;
       const osc = ctx.createOscillator();
@@ -157,58 +313,58 @@
       const g = ctx.createGain();
       osc.type = 'sine';
       osc2.type = 'sine';
-      osc.frequency.setValueAtTime(f, time);
-      osc2.frequency.setValueAtTime(f * 2.41, time);
-      g.gain.setValueAtTime(0.16 * intensity, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.085);
+      osc.frequency.setValueAtTime(f, t);
+      osc2.frequency.setValueAtTime(f * 2.41, t);
+      g.gain.setValueAtTime(0.16 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
       osc.connect(g);
       osc2.connect(g);
       g.connect(dest);
-      osc.start(time);
-      osc2.start(time);
-      osc.stop(time + 0.09);
-      osc2.stop(time + 0.09);
+      osc.start(t);
+      osc2.start(t);
+      osc.stop(t + 0.09);
+      osc2.stop(t + 0.09);
     } else if (pack === 'wood') {
       const f = 420 + variant * 360 + (ev.pitchBoost || 0) * 200;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f * 1.15, time);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.85, time + 0.05);
+      osc.frequency.setValueAtTime(f * 1.15, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.85, t + 0.05);
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.value = f * 1.2;
       bp.Q.value = 3.5;
-      g.gain.setValueAtTime(0.28 * intensity, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+      g.gain.setValueAtTime(0.28 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
       osc.connect(bp).connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.06);
+      osc.start(t);
+      osc.stop(t + 0.06);
     } else if (pack === 'bubble') {
       const f = 320 + variant * 280 + (ev.pitchBoost || 0) * 240;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(f * 0.72, time);
-      osc.frequency.exponentialRampToValueAtTime(f * 1.95, time + 0.052);
-      g.gain.setValueAtTime(0.001, time);
-      g.gain.linearRampToValueAtTime(0.22 * intensity, time + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.056);
+      osc.frequency.setValueAtTime(f * 0.72, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.95, t + 0.052);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22 * intensity, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.056);
       osc.connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.06);
+      osc.start(t);
+      osc.stop(t + 0.06);
     } else if (pack === 'bell') {
       const noteIdx = Math.floor((variant * 0.5 + (ev.pitchBoost || 0) * 0.5) * PENTATONIC.length) % PENTATONIC.length;
       const f = PENTATONIC[noteIdx] * (variant > 0.75 ? 1.5 : 1);
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, time);
-      g.gain.setValueAtTime(0.15 * intensity, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.15 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
       osc.connect(g).connect(dest);
-      osc.start(time);
-      osc.stop(time + 0.15);
+      osc.start(t);
+      osc.stop(t + 0.15);
     }
   }
 
@@ -219,8 +375,7 @@
       this.compressor = null;
       this.muted = true;
       this.pack = 'pop';
-      this._lastPopTime = 0;
-      this._popBucketCount = 0;
+      this._lastRateTime = 0;
     }
 
     ensureContext() {
@@ -262,17 +417,15 @@
       const ctx = this.ensureContext();
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
-      if (ev.type === 'pop') {
-        // Rate limit dense cascades to <= 35 pops/sec for clean, crisp audio
-        if (now - this._lastPopTime < 0.026) return;
-        this._lastPopTime = now;
+      if (ev.type === 'pop' || ev.type === 'chop' || ev.type === 'snip' || ev.type === 'tick') {
+        if (now - this._lastRateTime < 0.024) return;
+        this._lastRateTime = now;
       }
       scheduleSound(ctx, this.compressor, { ...ev, pack: ev.pack || this.pack }, now);
     }
 
-    // Offline render full audio track from recorded simulation events for HD MP4 export
     async renderOfflineTrack(events, durationSec, sampleRate = 48000) {
-      const length = Math.max(sampleRate, Math.ceil((durationSec + 0.6) * sampleRate));
+      const length = Math.max(sampleRate, Math.ceil((durationSec + 0.8) * sampleRate));
       const offCtx = new OfflineAudioContext(2, length, sampleRate);
       const comp = offCtx.createDynamicsCompressor();
       comp.threshold.value = -10;
@@ -284,13 +437,13 @@
       gain.gain.value = 0.88;
       comp.connect(gain).connect(offCtx.destination);
 
-      let lastPopT = -1;
+      let lastDenseT = -1;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         const t = Math.max(0.001, Math.min(durationSec + 0.05, ev.t));
-        if (ev.type === 'pop') {
-          if (t - lastPopT < 0.022) continue;
-          lastPopT = t;
+        if (ev.type === 'pop' || ev.type === 'chop' || ev.type === 'snip' || ev.type === 'tick') {
+          if (t - lastDenseT < 0.020) continue;
+          lastDenseT = t;
         }
         scheduleSound(offCtx, comp, ev, t);
       }

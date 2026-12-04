@@ -1,30 +1,83 @@
-// Studio UI Controller — Mobile Drawer Menu, Category Folders, Clean Tabs & HD MP4 Export
+// Studio UI Controller — Manual Play/Pause, 7 Category Folders, Shared 3D Object Picker & Anytime HD MP4 Export
 (function () {
   const $ = (id) => document.getElementById(id);
 
   let engine = null;
-  let activeCategoryId = 'tas-ve-maden';
-  let activeMachineId = 'jaw-stone-crusher';
+  let activeCategoryId = '3d-kesim-studyo';
+  let activeMachineId = 'cube-slicer-3d';
   let exportAbort = null;
 
   function init() {
     const canvas = $('stage-canvas');
-    engine = new window.TRD.StudioEngine(canvas, onEngineTick);
+    engine = new window.TRD.StudioEngine(canvas, onEngineTick, onPlayStateChange);
 
+    populateSharedSelectors();
     renderFolderDrawer();
     renderQuickStrip();
     renderPalettes();
     bindControls();
 
-    // Start on flagship original Stone Crusher
-    selectMachine('jaw-stone-crusher', false);
+    // Start cleanly PAUSED at Frame 0 on flagship 3D Küp Doğrama (does NOT auto-play until user clicks Başlat!)
+    selectMachine('cube-slicer-3d', false);
     engine.start();
   }
 
-  function onEngineTick(world, seed) {
-    const count = world.broken ? world.breakCount : world.balls.length;
+  function populateSharedSelectors() {
+    // 1. Shared 12-Object 3D Library Dropdown (Food + Everyday Objects!)
+    const sel3d = $('sel-object-3d');
+    if (sel3d && window.TRD.THREE_STUDIO) {
+      sel3d.innerHTML = '';
+      const groups = {};
+      window.TRD.THREE_STUDIO.OBJECTS_3D.forEach((o) => {
+        if (!groups[o.group]) groups[o.group] = [];
+        groups[o.group].push(o);
+      });
+      Object.entries(groups).forEach(([grpName, items]) => {
+        const og = document.createElement('optgroup');
+        og.label = grpName;
+        items.forEach((o) => {
+          const opt = document.createElement('option');
+          opt.value = o.id;
+          opt.textContent = o.name;
+          og.appendChild(opt);
+        });
+        sel3d.appendChild(og);
+      });
+    }
+
+    // 2. Pixel Subject Dropdown
+    const selPx = $('sel-pixel-subject');
+    if (selPx && window.TRD.PIXEL_SUBJECTS) {
+      selPx.innerHTML = '';
+      window.TRD.PIXEL_SUBJECTS.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.name;
+        selPx.appendChild(opt);
+      });
+    }
+  }
+
+  function onEngineTick(state, seed) {
     const fmt = window.TRD.prng.formatNumberTR;
-    $('live-readout').textContent = `${world.time.toFixed(1)} sn · ${fmt(count)} top · #${seed}`;
+    if (state.isCustom) {
+      $('live-readout').textContent = `${state.time.toFixed(1)} sn · ${state.label} · #${seed}`;
+    } else {
+      const count = state.broken ? state.breakCount : state.balls.length;
+      $('live-readout').textContent = `${state.time.toFixed(1)} sn · ${fmt(count)} top · #${seed}`;
+    }
+  }
+
+  function onPlayStateChange({ paused, hasStarted }) {
+    const btnPlay = $('btn-play-pause');
+    const overlay = $('play-overlay-btn');
+    if (btnPlay) {
+      btnPlay.textContent = paused ? '▶ Başlat' : '⏸ Durdur';
+    }
+    if (overlay) {
+      overlay.classList.toggle('hidden', !paused);
+      overlay.querySelector('span').textContent = hasStarted ? 'Devam Et' : 'Başlat';
+    }
   }
 
   function badgeClass(badge) {
@@ -34,7 +87,6 @@
     return 'badge';
   }
 
-  // Render Collapsible Category Folder Tree in Mobile/Desktop Drawer
   function renderFolderDrawer(filter = '') {
     const container = $('folder-list');
     container.innerHTML = '';
@@ -85,7 +137,6 @@
     });
   }
 
-  // Horizontal quick switcher showing games in active category
   function renderQuickStrip() {
     const strip = $('quick-strip');
     strip.innerHTML = '';
@@ -131,7 +182,6 @@
       window.TRD.audio.ensureContext();
     }
 
-    // Reset question override so each machine uses its crisp default question unless customized
     engine.config.questionText = '';
     engine.loadMachine(m, false);
 
@@ -140,6 +190,11 @@
     $('crumb-game').textContent = m.name;
     $('info-name').textContent = m.name;
     $('info-desc').textContent = m.desc;
+
+    // Show game-specific contextual pickers cleanly (zero clutter!)
+    $('wrap-object-3d').style.display = m.uses3DObject ? 'flex' : 'none';
+    $('wrap-pixel-subject').style.display = m.usesPixelSubject ? 'flex' : 'none';
+    $('wrap-cup-reveal').style.display = m.id === 'cup-shuffle-3d' ? 'flex' : 'none';
 
     renderFolderDrawer($('drawer-search-input').value);
     renderQuickStrip();
@@ -150,6 +205,9 @@
     const c = engine.config;
     $('sel-preset').value = c.preset || 'heap';
     $('sel-split').value = String(c.splitCount || 2);
+    if ($('sel-object-3d')) $('sel-object-3d').value = c.object3d || 'avocado';
+    if ($('sel-pixel-subject')) $('sel-pixel-subject').value = c.pixelSubject || 'banana';
+    if ($('chk-cup-reveal')) $('chk-cup-reveal').checked = !!c.cupReveal;
 
     $('rng-size').value = c.ballRadius;
     $('val-size').textContent = `${c.ballRadius * 2}px`;
@@ -190,7 +248,7 @@
 
   function updateSoundButtons() {
     const muted = window.TRD.audio.muted;
-    $('btn-sound').textContent = muted ? 'Ses Kapalı' : 'Ses Açık';
+    $('btn-sound').textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
     $('tap-sound-pill').classList.toggle('hidden', !muted);
   }
 
@@ -211,7 +269,6 @@
   }
 
   function bindControls() {
-    // Mobile menu & settings sheet
     $('btn-menu').onclick = openDrawer;
     $('btn-close-drawer').onclick = closeAllOverlays;
     $('btn-open-settings').onclick = openSettingsSheet;
@@ -220,7 +277,6 @@
 
     $('drawer-search-input').oninput = (e) => renderFolderDrawer(e.target.value);
 
-    // Settings Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.onclick = () => {
         const target = btn.dataset.tab;
@@ -229,9 +285,24 @@
       };
     });
 
-    // Stage Actions
-    $('btn-replay').onclick = () => engine.restart(true);
-    $('btn-seed').onclick = () => engine.restart(false);
+    // Manual Play / Pause + Reset + Seed!
+    const handlePlayToggle = () => {
+      if (!window.TRD.audio.muted) window.TRD.audio.ensureContext();
+      engine.togglePlay();
+    };
+    $('btn-play-pause').onclick = handlePlayToggle;
+    $('play-overlay-btn').onclick = handlePlayToggle;
+    $('stage-canvas').onclick = handlePlayToggle;
+    $('btn-replay').onclick = () => engine.restart(true, true); // resets cleanly to Frame 0 paused
+    $('btn-seed').onclick = () => engine.restart(false, true);  // new seed at Frame 0 paused
+
+    // Spacebar toggles Play/Pause when not typing in an input
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        handlePlayToggle();
+      }
+    });
 
     const toggleAudio = () => {
       const next = !window.TRD.audio.muted;
@@ -239,11 +310,23 @@
       updateSoundButtons();
     };
     $('btn-sound').onclick = toggleAudio;
-    $('tap-sound-pill').onclick = () => {
+    $('tap-sound-pill').onclick = (e) => {
+      e.stopPropagation();
       window.TRD.audio.setMuted(false);
       updateSoundButtons();
     };
     updateSoundButtons();
+
+    // Shared 3D Object & Pixel Subject Pickers
+    $('sel-object-3d').onchange = (e) => {
+      engine.updateConfig({ object3d: e.target.value }, true);
+    };
+    $('sel-pixel-subject').onchange = (e) => {
+      engine.updateConfig({ pixelSubject: e.target.value }, true);
+    };
+    $('chk-cup-reveal').onchange = (e) => {
+      engine.updateConfig({ cupReveal: e.target.checked }, false);
+    };
 
     // Physics Controls
     $('sel-preset').onchange = (e) => {
@@ -261,7 +344,7 @@
         engine.updateConfig({ [key]: v }, false);
       };
       if (restart) {
-        $(id).onchange = () => engine.restart(true);
+        $(id).onchange = () => engine.restart(true, engine.paused);
       }
     };
     bindRange('rng-size', 'ballRadius', 'val-size', (v) => `${v * 2}px`, true);
@@ -293,7 +376,7 @@
     $('inp-channel').oninput = (e) => engine.updateConfig({ channelName: e.target.value }, false);
     $('sel-sound').onchange = (e) => engine.updateConfig({ soundPack: e.target.value }, false);
 
-    // Export Modal
+    // Export Modal (Works even if NEVER watched!)
     $('btn-export-open').onclick = openExportModal;
     $('btn-export-close').onclick = closeExportModal;
     $('btn-export-start').onclick = runExport;
@@ -301,10 +384,10 @@
 
   function openExportModal() {
     const m = engine.machineDef;
-    $('export-meta-machine').textContent = `Makine: ${m.name}`;
+    $('export-meta-machine').textContent = `Oyun: ${m.name}`;
     $('export-meta-spec').textContent = `Format: 1080 × 1920 · 60 FPS · MP4 + Ses · Seed #${engine.seed}`;
     $('export-progress-fill').style.width = '0%';
-    $('export-phase').textContent = 'Hazır — başlattığında birebir bu seed HD olarak render edilir.';
+    $('export-phase').textContent = 'Hazır — videoyu izlemeden bile doğrudan baştan sona HD MP4 indirir.';
     $('export-pct').textContent = '0%';
     $('btn-export-start').disabled = false;
     $('btn-export-start').textContent = 'MP4 Oluştur ve İndir';
@@ -316,7 +399,6 @@
       exportAbort.abort();
       exportAbort = null;
     }
-    engine.setPaused(false);
     $('export-modal').classList.remove('open');
   }
 
@@ -324,6 +406,7 @@
     const btn = $('btn-export-start');
     btn.disabled = true;
     btn.textContent = 'Render alınıyor...';
+    const wasPaused = engine.paused;
     engine.setPaused(true);
 
     exportAbort = new AbortController();
@@ -361,11 +444,10 @@
       btn.textContent = 'Tekrar Dene';
     } finally {
       exportAbort = null;
-      engine.setPaused(false);
+      if (!wasPaused) engine.setPaused(false);
     }
   }
 
-  // PWA Service Worker & One-Tap Native Install Button
   function initPWA() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

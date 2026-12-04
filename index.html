@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TRD ASMR Studio — Viral Fizik &amp; Makine Stüdyosu</title>
-  <meta name="description" content="1080x1920 60fps viral ASMR makine ve fizik video stüdyosu. Kategorilere ayrılmış makineler ve tek tıkla MP4 indirme." />
+  <title>TRD ASMR Studio — 3D &amp; Viral Fizik Video Stüdyosu</title>
+  <meta name="description" content="1080x1920 60fps viral 3D kesim, taş kırma ve fizik video stüdyosu. 7 kategori klasöründe 28 oyun ve izlemeden tek tıkla MP4 indirme." />
   <meta name="theme-color" content="#0b0d12" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -34,9 +34,9 @@
         <span>TRD STUDIO</span>
       </div>
       <div class="active-crumb">
-        <span id="crumb-cat">Taş &amp; Maden</span>
+        <span id="crumb-cat">3D Stüdyo</span>
         <span>/</span>
-        <strong id="crumb-game">Çeneli Taş Kırıcı</strong>
+        <strong id="crumb-game">3D Küp Doğrama</strong>
       </div>
     </div>
 
@@ -66,7 +66,7 @@
         <button id="btn-close-drawer" class="btn btn-ghost btn-icon btn-close-drawer" aria-label="Kapat">✕</button>
       </div>
       <div class="drawer-search">
-        <input id="drawer-search-input" type="search" placeholder="Makine veya kategori ara..." />
+        <input id="drawer-search-input" type="search" placeholder="Oyun veya kategori ara..." />
       </div>
       <nav id="folder-list" class="folder-list"></nav>
     </aside>
@@ -78,6 +78,12 @@
       <div class="canvas-shell">
         <div class="canvas-frame">
           <canvas id="stage-canvas" width="1080" height="1920"></canvas>
+          <button id="play-overlay-btn" class="play-overlay-btn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>Başlat</span>
+          </button>
           <button id="tap-sound-pill" class="tap-sound-pill" type="button">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -90,12 +96,13 @@
 
       <div class="stage-bar">
         <div class="stage-actions">
-          <button id="btn-replay" class="btn btn-primary" type="button">Tekrar</button>
+          <button id="btn-play-pause" class="btn btn-primary" type="button">▶ Başlat</button>
+          <button id="btn-replay" class="btn" type="button">Sıfırla</button>
           <button id="btn-seed" class="btn" type="button">Yeni Seed</button>
-          <button id="btn-sound" class="btn" type="button">Ses Kapalı</button>
+          <button id="btn-sound" class="btn" type="button">Ses: Kapalı</button>
           <button id="btn-open-settings" class="btn mobile-only" type="button">Ayarlar</button>
         </div>
-        <div id="live-readout" class="live-readout">0.0 sn · 1 top</div>
+        <div id="live-readout" class="live-readout">0.0 sn · Hazır</div>
       </div>
     </section>
 
@@ -107,18 +114,36 @@
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="tab-physics" type="button">Fizik</button>
+        <button class="tab-btn active" data-tab="tab-physics" type="button">Oyun &amp; Fizik</button>
         <button class="tab-btn" data-tab="tab-look" type="button">Görünüm</button>
         <button class="tab-btn" data-tab="tab-text" type="button">Yazı &amp; Ses</button>
       </div>
 
       <div class="settings-body">
-        <!-- TAB 1: PHYSICS -->
+        <!-- TAB 1: GAME & PHYSICS -->
         <div id="tab-physics" class="tab-pane active">
           <div class="machine-card-info">
-            <h3 id="info-name">V-Twin Motor</h3>
+            <h3 id="info-name">3D Küp Doğrama</h3>
             <p id="info-desc"></p>
           </div>
+
+          <!-- Contextual Picker for 3D Slicing Games (12 Shared Models: Food + Slipper, Soap, Mug, Glass...) -->
+          <label id="wrap-object-3d" class="field" style="display:none;">
+            <span class="field-head"><span>3D Nesne (12 Ortak Model)</span></span>
+            <select id="sel-object-3d" class="select-input"></select>
+          </label>
+
+          <!-- Contextual Picker for Pixel Guess Game -->
+          <label id="wrap-pixel-subject" class="field" style="display:none;">
+            <span class="field-head"><span>Gizli Piksel Nesnesi</span></span>
+            <select id="sel-pixel-subject" class="select-input"></select>
+          </label>
+
+          <!-- Contextual Toggle for 8 Cups 1 Die -->
+          <label id="wrap-cup-reveal" class="check-row" style="display:none;">
+            <span>Video sonunda cevabı göster</span>
+            <input id="chk-cup-reveal" type="checkbox" />
+          </label>
 
           <div class="field-row">
             <label class="field">
@@ -140,6 +165,11 @@
           </div>
 
           <div class="field">
+            <div class="field-head"><span>Hız / Tempo</span><span id="val-pace" class="field-val">1.00x</span></div>
+            <input id="rng-pace" type="range" min="0.40" max="2.00" step="0.05" value="1.00" />
+          </div>
+
+          <div class="field">
             <div class="field-head"><span>Top boyutu</span><span id="val-size" class="field-val">26px</span></div>
             <input id="rng-size" type="range" min="8" max="20" step="1" value="13" />
           </div>
@@ -152,11 +182,6 @@
           <div class="field">
             <div class="field-head"><span>Sekme</span><span id="val-bounce" class="field-val">0.45</span></div>
             <input id="rng-bounce" type="range" min="0" max="0.95" step="0.05" value="0.45" />
-          </div>
-
-          <div class="field">
-            <div class="field-head"><span>Makine hızı</span><span id="val-pace" class="field-val">0.85x</span></div>
-            <input id="rng-pace" type="range" min="0.40" max="2.00" step="0.05" value="0.85" />
           </div>
 
           <div class="field">
@@ -225,7 +250,7 @@
 
           <label class="field">
             <span class="field-head"><span>Özel soru metni ({N} = sayı)</span></span>
-            <input id="inp-question" class="text-input" type="text" placeholder="Taş kırıcı {N} kayayı ezebilir mi?" />
+            <input id="inp-question" class="text-input" type="text" placeholder="Özel başlık..." />
           </label>
 
           <label class="check-row">
@@ -254,7 +279,7 @@
     </aside>
   </main>
 
-  <!-- HD MP4 Export Modal -->
+  <!-- HD MP4 Export Modal (Works even without playing/watching!) -->
   <div id="export-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="export-title">
     <div class="modal-box">
       <div class="modal-head">
@@ -263,12 +288,12 @@
       </div>
 
       <div class="export-meta">
-        <span id="export-meta-machine">Makine: —</span>
+        <span id="export-meta-machine">Oyun: —</span>
         <span id="export-meta-spec">Format: 1080 × 1920 · 60 FPS · MP4 + Ses</span>
       </div>
 
       <label class="field">
-        <span class="field-head"><span>Maksimum süre (halka patlayınca otomatik durur)</span></span>
+        <span class="field-head"><span>Maksimum süre (bitince otomatik durur)</span></span>
         <select id="sel-export-dur" class="select-input">
           <option value="25">25 saniye</option>
           <option value="32" selected>32 saniye (Önerilen)</option>
@@ -292,6 +317,7 @@
   </div>
 
   <!-- Vendor & Core Engine -->
+  <script src="assets/js/vendor/three.min.js"></script>
   <script src="assets/js/vendor/mp4-muxer.min.js"></script>
   <script src="assets/js/core/prng.js"></script>
   <script src="assets/js/core/audio.js"></script>
@@ -300,31 +326,46 @@
   <script src="assets/js/core/exporter.js"></script>
   <script src="assets/js/core/engine.js"></script>
 
-  <!-- Category 1: Taş & Maden Kırma -->
+  <!-- Shared Photorealistic 3D Object Library (12 Objects) -->
+  <script src="assets/js/3d/objects3d.js"></script>
+
+  <!-- Category 1: 3D Kesim Stüdyosu (Three.js) -->
+  <script src="games/3d-kesim-studyo/cube-slicer-3d.js"></script>
+  <script src="games/3d-kesim-studyo/air-slicer-3d.js"></script>
+  <script src="games/3d-kesim-studyo/cup-shuffle-3d.js"></script>
+
+  <!-- Category 2: Viral Fizik & Arena -->
+  <script src="games/viral-oyunlar/spin-arena.js"></script>
+  <script src="games/viral-oyunlar/glass-press.js"></script>
+  <script src="games/viral-oyunlar/planet-merge.js"></script>
+  <script src="games/viral-oyunlar/pixel-guess.js"></script>
+  <script src="games/viral-oyunlar/country-line-war.js"></script>
+
+  <!-- Category 3: Taş & Maden Kırma -->
   <script src="games/tas-ve-maden/jaw-stone-crusher.js"></script>
   <script src="games/tas-ve-maden/cone-ore-crusher.js"></script>
   <script src="games/tas-ve-maden/diamond-roller-mill.js"></script>
   <script src="games/tas-ve-maden/hydraulic-boulder-breaker.js"></script>
 
-  <!-- Category 2: Pres & Eziciler -->
+  <!-- Category 4: Pres & Eziciler -->
   <script src="games/pres-ve-eziciler/hydraulic-press.js"></script>
   <script src="games/pres-ve-eziciler/stamp-mill.js"></script>
   <script src="games/pres-ve-eziciler/trip-hammer.js"></script>
   <script src="games/pres-ve-eziciler/gear-crusher.js"></script>
 
-  <!-- Category 3: Kesici & Bıçaklar -->
+  <!-- Category 5: Kesici & Bıçaklar -->
   <script src="games/kesici-ve-bicaklar/guillotine.js"></script>
   <script src="games/kesici-ve-bicaklar/giant-scissors.js"></script>
   <script src="games/kesici-ve-bicaklar/camera-iris.js"></script>
   <script src="games/kesici-ve-bicaklar/spinning-pinwheels.js"></script>
 
-  <!-- Category 4: Motor & Mekanizmalar -->
+  <!-- Category 6: Motor & Mekanizmalar -->
   <script src="games/motor-ve-mekanizmalar/v-twin-engine.js"></script>
   <script src="games/motor-ve-mekanizmalar/giant-metronome.js"></script>
   <script src="games/motor-ve-mekanizmalar/radial-engine.js"></script>
   <script src="games/motor-ve-mekanizmalar/three-jaw-chuck.js"></script>
 
-  <!-- Category 5: Özel Viral Modlar -->
+  <!-- Category 7: Özel Viral Modlar -->
   <script src="games/ozel-modlar/giant-ball-press.js"></script>
   <script src="games/ozel-modlar/gravity-flip-scissors.js"></script>
   <script src="games/ozel-modlar/steel-rams.js"></script>
