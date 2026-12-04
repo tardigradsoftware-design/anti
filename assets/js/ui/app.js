@@ -196,6 +196,14 @@
     $('wrap-pixel-subject').style.display = m.usesPixelSubject ? 'flex' : 'none';
     $('wrap-cup-reveal').style.display = m.id === 'cup-shuffle-3d' ? 'flex' : 'none';
 
+    // Hide classic 2D bouncing-ball sliders on 3D & custom viral games (keep Hız / Tempo always visible!)
+    const show2D = !m.isCustom;
+    ['sel-preset', 'sel-split', 'rng-size', 'rng-gravity', 'rng-bounce', 'rng-speedup', 'rng-cooldown'].forEach((id) => {
+      const el = $(id);
+      const wrap = el && (el.closest('.field-row') || el.closest('.field'));
+      if (wrap) wrap.style.display = show2D ? '' : 'none';
+    });
+
     renderFolderDrawer($('drawer-search-input').value);
     renderQuickStrip();
     syncUIWithConfig();
@@ -449,7 +457,7 @@
   }
 
   function initPWA() {
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     let deferredPrompt = null;

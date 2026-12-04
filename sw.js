@@ -1,5 +1,5 @@
-// TRD ASMR Studio — Network-First Service Worker (PWA Install + Always Fresh Updates)
-const CACHE_NAME = 'trd-studio-v3';
+// TRD ASMR Studio — Network-First Service Worker (PWA Install + Direct Native Fetch for 3D Models)
+const CACHE_NAME = 'trd-studio-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -29,7 +29,11 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
 
-  // Network-first: always grab latest deployed build, fallback to cache offline
+  // Let browser & CDN serve 3D models (.gltf/.glb/.bin/textures) directly without SW interception!
+  const url = new URL(req.url);
+  if (url.pathname.includes('/assets/models/')) return;
+
+  // Network-first for app shell; ONLY fall back to index.html for page navigations (never for data/assets!)
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -39,6 +43,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+      .catch(() => caches.match(req).then((hit) => {
+        if (hit) return hit;
+        if (req.mode === 'navigate') return caches.match('./index.html');
+        return Response.error();
+      }))
   );
 });

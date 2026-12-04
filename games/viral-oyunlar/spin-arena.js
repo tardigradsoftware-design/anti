@@ -24,7 +24,8 @@
     let state = 'spin'; // 'spin' -> 'fire' -> 'retract' -> 'broken'
     let stateT = 0;
     let armAngle = 0;
-    let armSpeed = 9.5;
+    let spinStartAngle = 0;
+    let spinDeltaAngle = 0;
     let targetPocket = 2;
     let armExt = 0; // 0..1 hydraulic ram extension
     let activeBanner = POCKETS[2];
@@ -46,7 +47,6 @@
       spinCount++;
       state = 'spin';
       stateT = 0;
-      // Curate exciting pacing: build up early, allow skull drama mid-run, huge x20 climax near end!
       if (spinCount === 1) targetPocket = 2; // x5 right away!
       else if (spinCount === 2) targetPocket = 7; // BIG
       else if (spinCount === 3) targetPocket = 5; // square
@@ -55,13 +55,13 @@
       else if (spinCount >= 11) targetPocket = 6; // force massive x20 overflow shatter!
       else targetPocket = Math.floor(rng() * POCKETS.length);
 
-      // Compute smooth angular spin distance (1.5 to 2.5 full revolutions + exact target angle)
       const targetA = POCKETS[targetPocket].angle;
       const curMod = ((armAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const tgtMod = ((targetA % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       let delta = tgtMod - curMod;
-      if (delta < 0) delta += Math.PI * 2;
-      armSpeed = (Math.PI * 2 * (1 + Math.floor(rng() * 2)) + delta) / 1.15;
+      if (delta <= 0.1) delta += Math.PI * 2;
+      spinStartAngle = armAngle;
+      spinDeltaAngle = Math.PI * 2 * (1 + Math.floor(rng() * 2)) + delta;
     }
 
     pickNextSpin();
@@ -130,7 +130,6 @@
         }
       }
 
-      // Check area overflow -> SHATTER THE OCTAGON ARENA!
       const totalArea = shapes.reduce((acc, s) => acc + Math.PI * s.r * s.r, 0);
       if (totalArea > Math.PI * R * R * 0.68 || shapes.length >= 460) {
         broken = true;
@@ -156,13 +155,12 @@
 
       if (state === 'spin') {
         stateT += effDt;
-        const dur = 1.15;
+        const dur = 1.2;
         const u = Math.min(1, stateT / dur);
-        // Smooth deceleration into exact target pocket
-        const speedNow = armSpeed * (1.85 * (1 - u) + 0.15);
-        armAngle += speedNow * effDt;
+        // Exact cubic ease-out: smoothly decelerates to the EXACT target pocket angle with ZERO snap!
+        const easeOut = 1 - Math.pow(1 - u, 3);
+        armAngle = spinStartAngle + spinDeltaAngle * easeOut;
 
-        // Tick audio every time arm crosses a pocket sector!
         const sector = Math.floor((((armAngle + Math.PI / 8) % (Math.PI * 2)) + Math.PI * 2) / (Math.PI / 4)) % 8;
         if (sector !== lastTickPocket) {
           lastTickPocket = sector;
@@ -178,7 +176,7 @@
         }
       } else if (state === 'fire') {
         stateT += effDt;
-        armExt = Math.min(1, stateT / 0.18);
+        armExt = Math.min(1, stateT / 0.16);
         if (armExt >= 1) {
           executePocket(POCKETS[targetPocket], audio);
           if (!broken) {

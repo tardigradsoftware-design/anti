@@ -46,6 +46,11 @@
   }
 
   async function exportVideo({ machineDef, config, seed, maxDuration = 35, onProgress, signal }) {
+    if (machineDef && machineDef.uses3DObject && window.TRD.THREE_STUDIO && window.TRD.THREE_STUDIO.ensureObjectLoaded) {
+      if (onProgress) onProgress({ pct: 1, phase: '3D CC0 model yükleniyor...' });
+      await window.TRD.THREE_STUDIO.ensureObjectLoaded(config.object3d || 'avocado');
+    }
+
     const useWebCodecs = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined';
 
     if (useWebCodecs) {
@@ -136,9 +141,9 @@
         videoEncoder.encode(vf, { keyFrame: frame % 120 === 0 });
         vf.close();
 
-        if (videoEncoder.encodeQueueSize > 8) {
+        if (videoEncoder.encodeQueueSize > 6) {
           await new Promise((r) => setTimeout(r, 8));
-        } else if (frame % 4 === 0) {
+        } else if (machineDef.isCustom || frame % 4 === 0) {
           await new Promise((r) => setTimeout(r, 0));
         }
 

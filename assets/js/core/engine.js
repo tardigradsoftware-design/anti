@@ -74,6 +74,13 @@
 
       this.world = null;         // for classic PhysicsWorld machines
       this.customSession = null; // for 3D Three.js & custom viral games
+
+      // Refresh paused Frame 0 automatically when an async CC0 GLTF model finishes loading!
+      if (window.TRD.THREE_STUDIO && window.TRD.THREE_STUDIO.onModelLoaded) {
+        window.TRD.THREE_STUDIO.onModelLoaded(() => {
+          if (this.customSession) this.renderCurrentFrame();
+        });
+      }
     }
 
     _disposeSession() {

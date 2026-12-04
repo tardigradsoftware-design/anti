@@ -148,45 +148,96 @@
 
       if (deltaTimer > 0) deltaTimer -= dt;
 
-      // Update ball motion inside glass tank
+      // Update ball motion + fast Spatial-Hash Stacking inside glass tank (so balls genuinely pile up the walls!)
       const sub = 2;
       const sdt = effDt / sub;
+      const cellSize = 26;
+      const gridCols = Math.ceil(1080 / cellSize) + 2;
+      const grid = new Map();
+
       for (let st = 0; st < sub; st++) {
+        grid.clear();
         for (let i = 0; i < balls.length; i++) {
           const b = balls[i];
           b.vy += 1450 * sdt;
-          b.vx *= 0.996;
+          b.vx *= 0.994;
           b.x += b.vx * sdt;
           b.y += b.vy * sdt;
 
           // Floor
           if (b.y > botY - b.r) {
             b.y = botY - b.r;
-            b.vy = -Math.abs(b.vy) * 0.42;
-            b.vx *= 0.94;
+            b.vy = -Math.abs(b.vy) * 0.36;
+            b.vx *= 0.92;
           }
 
           // Glass side walls (unless shattered!)
           if (!broken) {
             if (b.x < leftX + b.r) {
               b.x = leftX + b.r;
-              b.vx = Math.abs(b.vx) * 0.65;
+              b.vx = Math.abs(b.vx) * 0.55;
             } else if (b.x > rightX - b.r) {
               b.x = rightX - b.r;
-              b.vx = -Math.abs(b.vx) * 0.65;
+              b.vx = -Math.abs(b.vx) * 0.55;
             }
           }
 
           // Press bottom face collision
           if (b.x > midX - headHalfW - b.r && b.x < midX + headHalfW + b.r) {
-            if (b.y > headY - 35 && b.y < headY + b.r) {
+            if (b.y > headY - 38 && b.y < headY + b.r) {
               b.y = headY + b.r;
-              if (b.vy < headVy) b.vy = headVy * 0.8;
-              // Push sideways if squeezed near floor
-              if (botY - headY < b.r * 3.5) {
-                b.vx += (b.x < midX ? -1 : 1) * 420 * sdt;
+              if (b.vy < headVy) b.vy = headVy * 0.85;
+              if (botY - headY < b.r * 5.5) {
+                b.vx += (b.x < midX ? -1 : 1) * 580 * sdt;
               }
             }
+          }
+
+          const gx = Math.floor(b.x / cellSize);
+          const gy = Math.floor(b.y / cellSize);
+          const key = gy * gridCols + gx;
+          let bucket = grid.get(key);
+          if (!bucket) { bucket = []; grid.set(key, bucket); }
+          bucket.push(i);
+        }
+
+        // Spatial-hash pairwise ball stacking solver!
+        for (let i = 0; i < balls.length; i++) {
+          const a = balls[i];
+          const gx = Math.floor(a.x / cellSize);
+          const gy = Math.floor(a.y / cellSize);
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let ox = -1; ox <= 1; ox++) {
+              const bucket = grid.get((gy + oy) * gridCols + (gx + ox));
+              if (!bucket) continue;
+              for (let k = 0; k < bucket.length; k++) {
+                const j = bucket[k];
+                if (j <= i) continue;
+                const b = balls[j];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const minD = a.r + b.r;
+                const dSq = dx * dx + dy * dy;
+                if (dSq < minD * minD && dSq > 0.0001) {
+                  const d = Math.sqrt(dSq);
+                  const ux = dx / d, uy = dy / d;
+                  const ov = (minD - d) * 0.48;
+                  a.x -= ux * ov; a.y -= uy * ov;
+                  b.x += ux * ov; b.y += uy * ov;
+                  const vn = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy;
+                  if (vn < 0) {
+                    const imp = -0.58 * vn;
+                    a.vx -= imp * ux; a.vy -= imp * uy;
+                    b.vx += imp * ux; b.vy += imp * uy;
+                  }
+                }
+              }
+            }
+          }
+          // Re-enforce walls & floor after pairwise separation
+          if (a.y > botY - a.r) a.y = botY - a.r;
+          if (!broken) {
+            if (a.x < leftX + a.r) a.x = leftX + a.r;
+            else if (a.x > rightX - a.r) a.x = rightX - a.r;
           }
         }
       }

@@ -88,17 +88,17 @@
     const CX = 540, CY = 1040, R = 438;
     const orbR = 46;
 
-    // Initialize 6 country flag orbs evenly around the ring with starter laser fans!
+    // Initialize 6 country flag orbs evenly around the ring with dense 38-line starter laser fans!
     const players = COUNTRIES.map((c, idx) => {
       const a = (idx / COUNTRIES.length) * Math.PI * 2 - Math.PI / 2;
       const px = CX + Math.cos(a) * (R * 0.62);
       const py = CY + Math.sin(a) * (R * 0.62);
-      const speed = 420 + rng() * 110;
+      const speed = 380 + rng() * 90;
       const moveA = a + Math.PI * (0.68 + (rng() - 0.5) * 0.45);
-      // Pre-anchor 18 starter glowing lines on their wall sector
+      // Pre-anchor 38 starter glowing lines on their wall sector
       const lines = [];
-      for (let k = -9; k <= 9; k++) {
-        const la = a + k * 0.025;
+      for (let k = -19; k <= 18; k++) {
+        const la = a + k * 0.016;
         lines.push({ wx: CX + Math.cos(la) * R, wy: CY + Math.sin(la) * R });
       }
       return {
@@ -109,7 +109,7 @@
         lines,
         alive: true,
         cutsMade: 0,
-        shieldCd: 0.4,
+        shieldCd: 0.9,
       };
     });
 
@@ -153,7 +153,6 @@
       }
 
       if (winner) {
-        // Center winning orb smoothly & shower confetti!
         winner.x += (CX - winner.x) * 0.08;
         winner.y += (CY - winner.y) * 0.08;
         winT += dt;
@@ -164,7 +163,7 @@
         return audio;
       }
 
-      // Move all alive flag orbs + bounce off ring anchoring new glowing laser strings!
+      // Move all alive flag orbs + bounce off ring anchoring +12..+16 new glowing laser strings!
       for (let i = 0; i < alive.length; i++) {
         const p = alive[i];
         if (p.shieldCd > 0) p.shieldCd -= effDt;
@@ -182,25 +181,31 @@
           if (vn < 0) {
             p.vx -= 2 * vn * nx;
             p.vy -= 2 * vn * ny;
-            // Slight random angular perturbation so rallies never loop
-            const j = (rng() - 0.5) * 0.14;
+            const j = (rng() - 0.5) * 0.16;
             const c = Math.cos(j), s = Math.sin(j);
             const nvx = p.vx * c - p.vy * s, nvy = p.vx * s + p.vy * c;
             p.vx = nvx; p.vy = nvy;
           }
-          // Anchor 3 new glowing laser lines at wall contact point!
           const wallA = Math.atan2(dy, dx);
-          if (p.lines.length < 140) {
-            for (let k = -1; k <= 1; k++) {
-              const a2 = wallA + k * 0.018;
+          // Gradually taper line additions after 20s so matches always resolve cleanly in ~26-32s!
+          const addN = time > 22 ? 4 : 12;
+          if (p.lines.length < 180) {
+            const half = Math.floor(addN / 2);
+            for (let k = -half; k <= half && p.lines.length < 180; k++) {
+              const a2 = wallA + k * 0.011;
               p.lines.push({ wx: CX + Math.cos(a2) * R, wy: CY + Math.sin(a2) * R });
             }
+            popups.push({
+              x: p.x, y: p.y - 54,
+              text: `+${addN} ÇİZGİ`,
+              color: p.country.color, life: 0.72,
+            });
           }
           audio.push({ type: 'marimba', noteIdx: i * 2 + 2, intensity: 0.42, variant: rng() });
         }
       }
 
-      // Orb vs Orb bounce + Direct Hit Elimination if opponent has 0 lines!
+      // Orb vs Orb elastic bounce
       for (let i = 0; i < alive.length; i++) {
         const a = alive[i];
         for (let j = i + 1; j < alive.length; j++) {
@@ -223,7 +228,8 @@
         }
       }
 
-      // Line Cutting: each orb cuts EVERY opponent laser string it crosses!
+      // Line Cutting: musical rate-limited snipping (1 line per 0.055s cooldown) for epic 20-28s battles!
+      const snipCooldown = time > 20 ? 0.022 : 0.055;
       for (let i = 0; i < alive.length; i++) {
         const cutter = alive[i];
         let cutThisFrame = 0;
@@ -231,23 +237,24 @@
           if (i === j) continue;
           const victim = alive[j];
           if (!victim.alive || victim.shieldCd > 0) continue;
+          if (victim.snipCd > 0) { victim.snipCd -= effDt; continue; }
 
           let cutVictim = 0;
-          for (let l = victim.lines.length - 1; l >= 0; l--) {
+          for (let l = victim.lines.length - 1; l >= 0 && cutVictim < 2; l--) {
             const ln = victim.lines[l];
-            if (segHitsCircle(ln.wx, ln.wy, victim.x, victim.y, cutter.x, cutter.y, orbR * 0.96)) {
+            if (segHitsCircle(ln.wx, ln.wy, victim.x, victim.y, cutter.x, cutter.y, orbR * 0.72)) {
               victim.lines.splice(l, 1);
               cutVictim++;
             }
           }
 
           if (cutVictim > 0) {
+            victim.snipCd = snipCooldown;
             cutThisFrame += cutVictim;
             cutter.cutsMade += cutVictim;
-            // Eliminated when all lines are severed!
             if (victim.lines.length === 0) {
               victim.alive = false;
-              spawnBurst(victim.x, victim.y, victim.country.color, 34);
+              spawnBurst(victim.x, victim.y, victim.country.color, 38);
               audio.push({ type: 'boom', intensity: 0.95 });
               popups.push({ x: victim.x, y: victim.y - 30, text: `${victim.country.name} ELENDİ!`, color: '#ffffff', life: 1.2 });
             }

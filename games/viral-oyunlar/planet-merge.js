@@ -169,53 +169,67 @@
         }
       }
 
-      // Check identical-tier Planet Merges + smooth stacking!
-      for (let i = 0; i < bodies.length; i++) {
-        const a = bodies[i];
-        if (!a || a._dead) continue;
-        for (let j = i + 1; j < bodies.length; j++) {
-          const b = bodies[j];
-          if (!b || b._dead) continue;
-          const dx = b.x - a.x, dy = b.y - a.y;
-          const minD = a.r + b.r;
-          const dSq = dx * dx + dy * dy;
-          if (dSq < minD * minD) {
-            if (a.tier === b.tier && a.tier < PLANETS.length - 1) {
-              // MERGE INTO NEXT PLANET!
-              const nextTier = a.tier + 1;
-              a.tier = nextTier;
-              a.r = PLANETS[nextTier].r;
-              a.x = (a.x + b.x) * 0.5;
-              a.y = Math.max(a.y, b.y) - 6;
-              a.vx = (a.vx + b.vx) * 0.25;
-              a.vy = -120;
-              a.scale = 1.24;
-              b._dead = true;
+      // Check identical-tier Planet Merges + 3-pass smooth non-overlapping stacking!
+      for (let iter = 0; iter < 3; iter++) {
+        for (let i = 0; i < bodies.length; i++) {
+          const a = bodies[i];
+          if (!a || a._dead) continue;
+          for (let j = i + 1; j < bodies.length; j++) {
+            const b = bodies[j];
+            if (!b || b._dead) continue;
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const minD = a.r + b.r;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minD * minD) {
+              if (iter === 0 && a.tier === b.tier && a.tier < PLANETS.length - 1) {
+                const nextTier = a.tier + 1;
+                a.tier = nextTier;
+                a.r = PLANETS[nextTier].r;
+                a.x = (a.x + b.x) * 0.5;
+                a.y = Math.max(a.y, b.y) - 6;
+                a.vx = (a.vx + b.vx) * 0.25;
+                a.vy = -120;
+                a.scale = 1.24;
+                b._dead = true;
 
-              if (nextTier > maxTier) maxTier = nextTier;
-              spawnBurst(a.x, a.y, PLANETS[nextTier].c1, a.r);
-              audio.push({
-                type: 'marimba',
-                noteIdx: nextTier + 2,
-                intensity: 0.65 + nextTier * 0.04,
-                variant: rng(),
-              });
-              if (nextTier === PLANETS.length - 1) {
-                audio.push({ type: 'fanfare', intensity: 0.9 });
+                if (nextTier > maxTier) maxTier = nextTier;
+                spawnBurst(a.x, a.y, PLANETS[nextTier].c1, a.r);
+                audio.push({
+                  type: 'marimba',
+                  noteIdx: nextTier + 2,
+                  intensity: 0.65 + nextTier * 0.04,
+                  variant: rng(),
+                });
+                if (nextTier === PLANETS.length - 1) {
+                  audio.push({ type: 'fanfare', intensity: 0.9 });
+                }
+                break;
+              } else if (dSq > 0.001) {
+                const d = Math.sqrt(dSq);
+                const ux = dx / d, uy = dy / d;
+                const ov = (minD - d) * 0.5;
+                a.x -= ux * ov; a.y -= uy * ov;
+                b.x += ux * ov; b.y += uy * ov;
+                if (iter === 0) {
+                  const vn = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy;
+                  if (vn < 0) {
+                    const imp = -0.62 * vn;
+                    a.vx -= imp * ux; a.vy -= imp * uy;
+                    b.vx += imp * ux; b.vy += imp * uy;
+                  }
+                }
               }
-              break;
-            } else if (dSq > 0.001) {
-              const d = Math.sqrt(dSq);
-              const ux = dx / d, uy = dy / d;
-              const ov = (minD - d) * 0.5;
-              a.x -= ux * ov; a.y -= uy * ov;
-              b.x += ux * ov; b.y += uy * ov;
-              const vn = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy;
-              if (vn < 0) {
-                const imp = -0.62 * vn;
-                a.vx -= imp * ux; a.vy -= imp * uy;
-                b.vx += imp * ux; b.vy += imp * uy;
-              }
+            }
+          }
+          // Re-clamp cleanly inside flask bulb
+          const bulbJoinY = CY - Math.sqrt(R * R - neckHalfW * neckHalfW);
+          if (a.y >= bulbJoinY) {
+            const dx = a.x - CX, dy = a.y - CY;
+            const maxD = R - a.r;
+            const d = Math.hypot(dx, dy);
+            if (d > maxD && d > 0.001) {
+              a.x = CX + (dx / d) * maxD;
+              a.y = CY + (dy / d) * maxD;
             }
           }
         }
