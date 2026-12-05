@@ -44,30 +44,51 @@
         outNode = panner;
       }
 
-      // Layer A: Natural 2-mode wooden cutting board knock (deep body 128Hz + woody tap 330Hz)
-      const woodBody = ctx.createOscillator();
-      const wbGain = ctx.createGain();
-      woodBody.type = 'sine';
-      const bf = 118 + variant * 34 + (ev.pitchBoost || 0) * 32;
-      woodBody.frequency.setValueAtTime(bf * 1.35, t);
-      woodBody.frequency.exponentialRampToValueAtTime(bf * 0.58, t + 0.042);
-      wbGain.gain.setValueAtTime((mat === 'jelly' ? 0.20 : 0.32) * intensity, t);
-      wbGain.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
-      woodBody.connect(wbGain).connect(outNode);
-      woodBody.start(t);
-      woodBody.stop(t + 0.056);
+      const hasBoardHit = ev.boardHit !== false;
 
-      const woodTap = ctx.createOscillator();
-      const wtGain = ctx.createGain();
-      woodTap.type = 'triangle';
-      const tf = 310 + variant * 115;
-      woodTap.frequency.setValueAtTime(tf, t);
-      woodTap.frequency.exponentialRampToValueAtTime(tf * 0.42, t + 0.018);
-      wtGain.gain.setValueAtTime(0.18 * intensity, t);
-      wtGain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
-      woodTap.connect(wtGain).connect(outNode);
-      woodTap.start(t);
-      woodTap.stop(t + 0.026);
+      // Layer A: Natural 2-mode wooden cutting board knock (ONLY when blade hits the board!)
+      if (hasBoardHit) {
+        const woodBody = ctx.createOscillator();
+        const wbGain = ctx.createGain();
+        woodBody.type = 'sine';
+        const bf = 118 + variant * 34 + (ev.pitchBoost || 0) * 32;
+        woodBody.frequency.setValueAtTime(bf * 1.35, t);
+        woodBody.frequency.exponentialRampToValueAtTime(bf * 0.58, t + 0.042);
+        wbGain.gain.setValueAtTime((mat === 'jelly' ? 0.20 : 0.32) * intensity, t);
+        wbGain.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
+        woodBody.connect(wbGain).connect(outNode);
+        woodBody.start(t);
+        woodBody.stop(t + 0.056);
+
+        const woodTap = ctx.createOscillator();
+        const wtGain = ctx.createGain();
+        woodTap.type = 'triangle';
+        const tf = 310 + variant * 115;
+        woodTap.frequency.setValueAtTime(tf, t);
+        woodTap.frequency.exponentialRampToValueAtTime(tf * 0.42, t + 0.018);
+        wtGain.gain.setValueAtTime(0.18 * intensity, t);
+        wtGain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+        woodTap.connect(wtGain).connect(outNode);
+        woodTap.start(t);
+        woodTap.stop(t + 0.026);
+      } else {
+        // Horizontal / mid-air slice: smooth blade-through-flesh shear glide (NO board knock)
+        const glideSrc = ctx.createBufferSource();
+        glideSrc.buffer = makeNoiseBuffer(ctx, 0.095, 2.0);
+        const gbp = ctx.createBiquadFilter();
+        gbp.type = 'bandpass';
+        gbp.frequency.setValueAtTime(1350 + variant * 450, t);
+        gbp.frequency.exponentialRampToValueAtTime(2650 + variant * 650, t + 0.088);
+        gbp.Q.value = 2.1;
+        const gg = ctx.createGain();
+        gg.gain.setValueAtTime(0.001, t);
+        gg.gain.linearRampToValueAtTime(0.22 * intensity, t + 0.016);
+        gg.gain.exponentialRampToValueAtTime(0.001, t + 0.092);
+        glideSrc.connect(gbp).connect(gg).connect(outNode);
+        glideSrc.start(t);
+      }
+
+      const foleyBoost = hasBoardHit ? 1.0 : 1.18;
 
       // Layer B: Material-Specific Organic Foley (juicy squelch / crisp snap / crunchy micro-crackles / soft jelly)
       if (mat === 'crunchy') {
@@ -81,7 +102,7 @@
           bp.frequency.value = 2800 + k * 950 + variant * 700;
           bp.Q.value = 1.25;
           const ng = ctx.createGain();
-          ng.gain.setValueAtTime((0.22 - k * 0.04) * intensity, t + dtK);
+          ng.gain.setValueAtTime((0.22 - k * 0.04) * intensity * foleyBoost, t + dtK);
           ng.gain.exponentialRampToValueAtTime(0.001, t + dtK + 0.030);
           src.connect(bp).connect(ng).connect(outNode);
           src.start(t + dtK);
@@ -96,7 +117,7 @@
         bp.frequency.exponentialRampToValueAtTime(3100 + variant * 800, t + 0.068);
         bp.Q.value = 2.4;
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.26 * intensity, t);
+        ng.gain.setValueAtTime(0.26 * intensity * foleyBoost, t);
         ng.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
         src.connect(bp).connect(ng).connect(outNode);
         src.start(t);
@@ -110,7 +131,7 @@
         lp.frequency.exponentialRampToValueAtTime(mat === 'jelly' ? 420 : 780, t + 0.06);
         lp.Q.value = 1.9;
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.18 * intensity, t);
+        ng.gain.setValueAtTime(0.18 * intensity * foleyBoost, t);
         ng.gain.exponentialRampToValueAtTime(0.001, t + 0.062);
         src.connect(lp).connect(ng).connect(outNode);
         src.start(t);
@@ -123,7 +144,7 @@
         bp.frequency.value = 2400 + variant * 1300;
         bp.Q.value = 1.55;
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.24 * intensity, t);
+        ng.gain.setValueAtTime(0.24 * intensity * foleyBoost, t);
         ng.gain.exponentialRampToValueAtTime(0.001, t + 0.046);
         src.connect(bp).connect(ng).connect(outNode);
         src.start(t);

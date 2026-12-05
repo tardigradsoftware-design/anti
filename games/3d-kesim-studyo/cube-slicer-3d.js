@@ -379,13 +379,14 @@
       }
     }
 
-    function maybePushChop(audio, minGap, pitchBoost) {
+    function maybePushChop(audio, minGap, pitchBoost, boardHit = true) {
       // Reference rule: slow phases hit every cut; fast phases cap at ~26 hits/sec + stereo knife pan!
       if (roundTime - lastChopSoundTime >= minGap) {
         lastChopSoundTime = roundTime;
         const pan = Math.max(-0.65, Math.min(0.65, (knife ? knife.position.x : 0) / 1.8));
         audio.push({
           type: 'chop',
+          boardHit,
           material: materialStyle === 'jelly' ? 'jelly' : (objDef.material || 'crisp'),
           pan,
           pitchBoost: pitchBoost || 0,
@@ -533,7 +534,7 @@
           hideGhosts();
         }
 
-        if (displayCuts > prevCuts) maybePushChop(audio, soundMinGap, 0.25 + p * 0.2);
+        if (displayCuts > prevCuts) maybePushChop(audio, soundMinGap, 0.25 + p * 0.2, false);
       } else if (tNorm < tH2) {
         // ─── SILENT HOLD 2: TRUE DIGITAL SILENCE + KNIFE SWING TO FRONT VERTICAL ───
         const hp = smoothstep((tNorm - tA2) / (tH2 - tA2));

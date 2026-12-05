@@ -447,7 +447,7 @@
                 p.vy = -p.vy * 0.26;
                 if (p.bounces < 2) {
                   p.bounces++;
-                  audio.push({ type: 'chop', pitch: 0.85 + rng() * 0.25, gain: 0.35 });
+                  audio.push({ type: 'chop', boardHit: false, pitch: 0.85 + rng() * 0.25, gain: 0.35 });
                 }
               } else {
                 p.vy = 0;

@@ -1,5 +1,5 @@
 // TRD ASMR Studio — Network-First Service Worker (PWA Install + Direct Native Fetch for 3D Models)
-const CACHE_NAME = 'trd-studio-v13';
+const CACHE_NAME = 'trd-studio-v14';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
