@@ -157,15 +157,25 @@
                 </select>
               </label>
             </div>
-            <label class="field">
-              <span class="field-head"><span>Tur Programı (SKILL.md)</span></span>
-              <select id="sel-cut-duration" class="select-input">
-                <option value="30s">30 sn — 3 Tur (10 / 100 / 1.000)</option>
-                <option value="40s" selected>40 sn — 4 Tur (10 / 50 / 250 / 1.000)</option>
-                <option value="60s">60 sn — 5 Tur (10 / 50 / 100 / 500 / 1.000)</option>
-                <option value="80s">80 sn — 6 Tur (10 → 1.000 Tam Referans)</option>
-              </select>
-            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Materyal Hissiyatı</span></span>
+                <select id="sel-material-style" class="select-input">
+                  <option value="realistic" selected>Gerçekçi Islak (3D Hacimsel)</option>
+                  <option value="jelly">Jelibon / Yumuşak (Esneme + Titreme)</option>
+                  <option value="glass">Cam Meyve (Kristal Şeffaf)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Tur Programı</span></span>
+                <select id="sel-cut-duration" class="select-input">
+                  <option value="30s">30 sn (10/100/1K)</option>
+                  <option value="40s" selected>40 sn (10/50/250/1K)</option>
+                  <option value="60s">60 sn (5 Tur)</option>
+                  <option value="80s">80 sn (6 Tur Tam)</option>
+                </select>
+              </label>
+            </div>
           </div>
 
           <!-- Contextual Picker for Pixel Guess Game -->

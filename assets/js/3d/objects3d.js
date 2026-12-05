@@ -328,23 +328,45 @@
     return makeCanvasTex('interior_' + type, 512, 512, (g, w, h) => {
       const cx = w / 2, cy = h / 2, R = w * 0.48;
       if (type === 'avocado') {
-        const bg = g.createRadialGradient(cx, cy, R * 0.1, cx, cy, R);
-        bg.addColorStop(0, '#eef7b6');
-        bg.addColorStop(0.58, '#d4e887');
-        bg.addColorStop(0.84, '#6aa632');
-        bg.addColorStop(0.95, '#1c4d18');
-        bg.addColorStop(1, '#123310');
+        const bg = g.createRadialGradient(cx, cy, R * 0.12, cx, cy, R);
+        bg.addColorStop(0, '#f0f5be');
+        bg.addColorStop(0.52, '#dbe996');
+        bg.addColorStop(0.78, '#88ba42');
+        bg.addColorStop(0.91, '#2f6b1e');
+        bg.addColorStop(0.96, '#173e12');
+        bg.addColorStop(1, '#0e280b');
         g.fillStyle = bg;
         g.fillRect(0, 0, w, h);
-        // Glossy mahogany seed pit in center
-        const pitG = g.createRadialGradient(cx - 12, cy - 12, 8, cx, cy, R * 0.30);
-        pitG.addColorStop(0, '#a66238');
-        pitG.addColorStop(0.55, '#6e3b1e');
-        pitG.addColorStop(1, '#44200d');
+        // Subtle organic fibrous avocado flesh micro-texture (eliminates flat CG gradient look!)
+        const rnd = seededRnd(909);
+        for (let i = 0; i < 3200; i++) {
+          const x = rnd() * w, y = rnd() * h;
+          g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,235,0.08)' : 'rgba(65,95,25,0.07)';
+          g.fillRect(x, y, 2 + rnd() * 3, 2 + rnd() * 3);
+        }
+        // Subtle radial vascular fibers
+        g.strokeStyle = 'rgba(130, 165, 65, 0.14)';
+        g.lineWidth = 1.5;
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(a) * R * 0.30, cy + Math.sin(a) * R * 0.30);
+          g.lineTo(cx + Math.cos(a) * R * 0.88, cy + Math.sin(a) * R * 0.88);
+          g.stroke();
+        }
+        // Realistic wood-textured seed pit + thin dark papery seed coat rim
+        const pitG = g.createRadialGradient(cx - 14, cy - 14, 6, cx, cy, R * 0.29);
+        pitG.addColorStop(0, '#c89b6e');
+        pitG.addColorStop(0.65, '#a87448');
+        pitG.addColorStop(0.92, '#6b3a1c');
+        pitG.addColorStop(1, '#44200c');
         g.fillStyle = pitG;
         g.beginPath();
-        g.arc(cx, cy, R * 0.29, 0, Math.PI * 2);
+        g.arc(cx, cy, R * 0.28, 0, Math.PI * 2);
         g.fill();
+        g.strokeStyle = '#5a2c12';
+        g.lineWidth = 5;
+        g.stroke();
       } else if (type === 'onion') {
         g.fillStyle = '#f8f2f6';
         g.fillRect(0, 0, w, h);
@@ -1959,6 +1981,266 @@
     return g;
   }
 
+  function getFleshBumpTexture() {
+    return makeCanvasTex('flesh_wet_bump_v1', 256, 256, (g, w, h) => {
+      const rnd = seededRnd(612);
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4500; i++) {
+        const v = 90 + Math.floor(rnd() * 85);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 1 + rnd() * 2.5);
+      }
+    }, true);
+  }
+
+  function getJellyColorHex(objDef) {
+    const map = {
+      avocado: 0x22c55e, onion: 0xd946ef, apple: 0xef4444, kiwi: 0x65a30d,
+      pomegranate: 0xe11d48, lemon: 0xfacc15, croissant: 0xf59e0b,
+      watermelon: 0xf43f5e, egg: 0xfde047, burger: 0xf97316, cake: 0xf472b6,
+      sushi: 0x10b981, soap: 0x38bdf8, sand: 0x3b82f6, chocolate: 0xb45309,
+    };
+    return map[objDef.id] || objDef.skinColor || 0x22c55e;
+  }
+
+  // True 3D Volumetric Multi-Face Cube Material for InstancedMesh!
+  // Every pixel on every face of every diced cube evaluates its TRUE 3D position inside the fruit:
+  // -> Outer face of a border cube shows dark bumpy skin, while its 5 cut inner faces show moist flesh + pit/rings!
+  // -> Supports realistic (wet clearcoat fruit), jelly (translucent gummy), and glass (crystal)!
+  function createVolumetricCubeMaterial(objDef, materialStyle = 'realistic') {
+    const typeMap = {
+      avocado: 1, onion: 2, watermelon: 3, egg: 4, kiwi: 5,
+      burger: 6, cake: 7, sushi: 8, sand: 9, apple: 10, lemon: 11, soap: 12,
+    };
+    const modeId = typeMap[objDef.interiorType || objDef.id] || 0;
+    const bumpTex = getFleshBumpTexture();
+    const jellyHex = getJellyColorHex(objDef);
+    const skinHex = objDef.skinColor || 0x184214;
+
+    let mat;
+    if (materialStyle === 'jelly') {
+      mat = new THREE.MeshPhysicalMaterial({
+        color: jellyHex,
+        roughness: 0.08,
+        metalness: 0.0,
+        transmission: 0.68,
+        thickness: 1.15,
+        ior: 1.38,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.25,
+      });
+    } else if (materialStyle === 'glass') {
+      mat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(jellyHex).lerp(new THREE.Color(0xffffff), 0.35),
+        roughness: 0.02,
+        metalness: 0.0,
+        transmission: 0.90,
+        thickness: 1.4,
+        ior: 1.50,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: 1.5,
+      });
+    } else {
+      mat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.28,
+        metalness: 0.02,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.22,
+        bumpMap: bumpTex,
+        bumpScale: 0.012,
+        envMapIntensity: 0.55,
+      });
+    }
+
+    if (materialStyle !== 'realistic') return mat;
+
+    const skinCol = new THREE.Color(skinHex);
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uFruitType = { value: modeId };
+      shader.uniforms.uSkinCol = { value: skinCol };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute vec3 aOrigUvw;
+          attribute vec3 aOrigHalf;
+          varying vec3 vCubeLocal;
+          varying vec3 vOrigUvw;
+          varying vec3 vOrigHalf;
+          `
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vCubeLocal = position;
+          vOrigUvw = aOrigUvw;
+          vOrigHalf = aOrigHalf;
+          `
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uFruitType;
+          uniform vec3 uSkinCol;
+          varying vec3 vCubeLocal;
+          varying vec3 vOrigUvw;
+          varying vec3 vOrigHalf;
+          float trdHash(vec3 p) {
+            p = fract(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+          }
+          `
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Normalize cube local position into [-1, 1] using unit box (-0.5..0.5 -> *2)
+          vec3 lp = clamp(vCubeLocal * 2.0, -1.0, 1.0);
+          // True 3D normalized coordinate [-1..1] inside original fruit volume!
+          vec3 p3 = vOrigUvw + lp * vOrigHalf;
+          float r3 = length(p3);
+          float grain = (trdHash(floor(p3 * 52.0)) - 0.5) * 0.065;
+          vec3 volCol = diffuseColor.rgb;
+
+          if (uFruitType > 0.5 && uFruitType < 1.5) {
+            // AVOCADO: bumpy dark Hass green ONLY on true outer surface (r3 > 0.90), moist creamy-to-green flesh + mahogany pit inside!
+            float pitD = length((p3 + vec3(0.12, 0.04, 0.0)) * vec3(1.85, 2.05, 2.05));
+            vec3 fleshInner = vec3(0.92, 0.95, 0.72);
+            vec3 fleshMid   = vec3(0.76, 0.88, 0.44);
+            vec3 fleshOuter = vec3(0.32, 0.58, 0.14);
+            vec3 pitCol     = vec3(0.54, 0.31, 0.15);
+            vec3 pitRim     = vec3(0.28, 0.12, 0.05);
+            vec3 fc = mix(fleshInner, fleshMid, smoothstep(0.35, 0.74, r3));
+            fc = mix(fc, fleshOuter, smoothstep(0.72, 0.90, r3));
+            fc = mix(fc, uSkinCol, smoothstep(0.89, 0.94, r3));
+            // Crisp 3D pit cross-section right across cut faces!
+            float isPitRim = 1.0 - smoothstep(0.56, 0.64, pitD);
+            float isPitIn  = 1.0 - smoothstep(0.49, 0.55, pitD);
+            fc = mix(fc, pitRim, isPitRim);
+            fc = mix(fc, pitCol, isPitIn);
+            volCol = fc + grain;
+          } else if (uFruitType > 1.5 && uFruitType < 2.5) {
+            // RED ONION: crisp concentric purple & white rings on every cut face!
+            float rr = length(vec3(p3.x, p3.y * 0.55, p3.z));
+            float ring = smoothstep(0.15, 0.42, sin(rr * 36.0));
+            vec3 fc = mix(vec3(0.96, 0.92, 0.95), vec3(0.58, 0.12, 0.34), ring);
+            fc = mix(fc, uSkinCol, smoothstep(0.88, 0.94, r3));
+            volCol = fc + grain * 0.6;
+          } else if (uFruitType > 2.5 && uFruitType < 3.5) {
+            // WATERMELON: green rind outside -> crisp white pith -> ruby flesh with dark seeds!
+            vec3 fc = vec3(0.88, 0.14, 0.22);
+            float seed = step(0.82, sin(p3.x * 22.0) * cos(p3.y * 22.0) * sin(p3.z * 22.0)) * step(0.25, r3) * (1.0 - step(0.68, r3));
+            fc = mix(fc, vec3(0.08, 0.06, 0.05), seed);
+            fc = mix(fc, vec3(0.88, 0.95, 0.78), smoothstep(0.76, 0.84, r3));
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.92, r3));
+            volCol = fc + grain;
+          } else if (uFruitType > 3.5 && uFruitType < 4.5) {
+            // BOILED EGG: smooth porcelain white + golden yolk sphere!
+            float yd = length((p3 + vec3(0.0, 0.12, 0.0)) * 1.45);
+            vec3 fc = mix(vec3(0.97, 0.96, 0.92), vec3(0.96, 0.68, 0.06), 1.0 - smoothstep(0.56, 0.62, yd));
+            volCol = fc + grain * 0.4;
+          } else if (uFruitType > 4.5 && uFruitType < 5.5) {
+            // KIWI: fuzzy brown skin -> emerald flesh -> seed ring -> pale core!
+            float rc = length(p3.yz);
+            vec3 fc = mix(vec3(0.92, 0.96, 0.78), vec3(0.36, 0.70, 0.14), smoothstep(0.24, 0.34, rc));
+            float ang = atan(p3.y, p3.z);
+            float seed = step(0.75, sin(ang * 16.0)) * step(0.32, rc) * (1.0 - step(0.50, rc));
+            fc = mix(fc, vec3(0.07, 0.07, 0.06), seed);
+            fc = mix(fc, vec3(0.42, 0.30, 0.18), smoothstep(0.86, 0.92, r3));
+            volCol = fc + grain;
+          } else {
+            volCol = diffuseColor.rgb + grain;
+          }
+
+          // Subtle soft-bevel edge AO darkening so cubes feel tactile & cut, not sharp CG plastic!
+          vec3 edgeD = 1.0 - abs(lp);
+          float minEdge = min(min(edgeD.x, edgeD.y), edgeD.z);
+          float edgeShade = mix(0.84, 1.0, smoothstep(0.0, 0.14, minEdge));
+          diffuseColor.rgb = clamp(volCol * edgeShade, 0.0, 1.0);
+          `
+        );
+    };
+    mat.customProgramCacheKey = () => 'trd_volumetric_cube_v1_' + modeId;
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  // Wet physical cap material (or translucent jelly/glass) matching the volumetric diced cubes!
+  function createStyledCapMaterial(objDef, materialStyle = 'realistic') {
+    const jellyHex = getJellyColorHex(objDef);
+    if (materialStyle === 'jelly') {
+      return new THREE.MeshPhysicalMaterial({
+        color: jellyHex,
+        roughness: 0.08,
+        metalness: 0.0,
+        transmission: 0.68,
+        thickness: 1.2,
+        ior: 1.38,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        side: THREE.DoubleSide,
+      });
+    }
+    if (materialStyle === 'glass') {
+      return new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(jellyHex).lerp(new THREE.Color(0xffffff), 0.35),
+        roughness: 0.02,
+        metalness: 0.0,
+        transmission: 0.90,
+        thickness: 1.4,
+        ior: 1.50,
+        clearcoat: 1.0,
+        side: THREE.DoubleSide,
+      });
+    }
+    return new THREE.MeshPhysicalMaterial({
+      map: getInteriorTexture(objDef.interiorType),
+      bumpMap: getFleshBumpTexture(),
+      bumpScale: 0.014,
+      roughness: 0.26,
+      metalness: 0.02,
+      clearcoat: 0.50,
+      clearcoatRoughness: 0.20,
+      envMapIntensity: 0.65,
+      side: THREE.DoubleSide,
+    });
+  }
+
+  function applyMaterialStyleToBase(baseMat, objDef, materialStyle = 'realistic') {
+    if (materialStyle === 'realistic') return baseMat;
+    const jellyHex = getJellyColorHex(objDef);
+    if (materialStyle === 'jelly') {
+      return new THREE.MeshPhysicalMaterial({
+        color: jellyHex,
+        roughness: 0.09,
+        metalness: 0.0,
+        transmission: 0.72,
+        thickness: 1.35,
+        ior: 1.38,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.3,
+      });
+    }
+    return new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(jellyHex).lerp(new THREE.Color(0xffffff), 0.35),
+      roughness: 0.02,
+      metalness: 0.0,
+      transmission: 0.92,
+      thickness: 1.5,
+      ior: 1.50,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.55,
+    });
+  }
+
   function setRenderSize(w, h) {
     if (!sharedGL) return;
     if (sharedGL.canvas.width !== w || sharedGL.canvas.height !== h) {
@@ -1980,6 +2262,10 @@
     createChefKnife,
     getInteriorTexture,
     getWoodTexture,
+    getFleshBumpTexture,
+    createVolumetricCubeMaterial,
+    createStyledCapMaterial,
+    applyMaterialStyleToBase,
     loadModel3D,
     loadCuttingBoard,
     getLoadedModelSync,

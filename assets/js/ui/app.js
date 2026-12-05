@@ -217,6 +217,7 @@
     if ($('sel-object-3d')) $('sel-object-3d').value = c.object3d || 'avocado';
     if ($('sel-studio-theme')) $('sel-studio-theme').value = c.studioTheme || 'rustic-kitchen';
     if ($('sel-knife-style')) $('sel-knife-style').value = c.knifeStyle || 'chef';
+    if ($('sel-material-style')) $('sel-material-style').value = c.materialStyle || 'realistic';
     if ($('sel-cut-duration')) $('sel-cut-duration').value = c.cutDuration || '40s';
     if ($('sel-pixel-subject')) $('sel-pixel-subject').value = c.pixelSubject || 'banana';
     if ($('chk-cup-reveal')) $('chk-cup-reveal').checked = !!c.cupReveal;
@@ -341,6 +342,11 @@
     if ($('sel-knife-style')) {
       $('sel-knife-style').onchange = (e) => {
         engine.updateConfig({ knifeStyle: e.target.value }, true);
+      };
+    }
+    if ($('sel-material-style')) {
+      $('sel-material-style').onchange = (e) => {
+        engine.updateConfig({ materialStyle: e.target.value }, true);
       };
     }
     if ($('sel-cut-duration')) {

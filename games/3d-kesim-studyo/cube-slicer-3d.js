@@ -40,6 +40,7 @@
     let objId = config.object3d || 'avocado';
     let themeId = config.studioTheme || 'rustic-kitchen';
     let knifeStyle = config.knifeStyle || 'chef';
+    let materialStyle = config.materialStyle || 'realistic'; // realistic | jelly | glass
     let durKey = config.cutDuration || '40s';
     let objDef = S3D.getObject3D(objId);
     let rounds = buildRoundsForDuration(durKey);
@@ -53,6 +54,7 @@
     let knife = null;
     let ghosts = [];
     let objectRoot = null;
+    let voxelBoxScale = [0.2, 0.2, 0.2];
 
     function rebuildStudioScene() {
       scene = new THREE.Scene();
@@ -169,12 +171,7 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
       if (!capMat) {
-        capMat = new THREE.MeshStandardMaterial({
-          map: S3D.getInteriorTexture(objDef.interiorType),
-          roughness: 0.44,
-          metalness: 0.03,
-          side: THREE.DoubleSide,
-        });
+        capMat = S3D.createStyledCapMaterial(objDef, materialStyle);
       }
       capMesh = new THREE.Mesh(geo, capMat);
       capMesh.position.z = zWorld - 0.002;
@@ -192,6 +189,7 @@
       displayCuts = 0;
       displayCubes = 0;
       hideGhosts();
+      objectRoot.scale.set(1, 1, 1);
 
       disposeMesh(intactMesh); intactMesh = null;
       if (capMesh) {
@@ -228,7 +226,8 @@
       shaderUniforms.uTotalZ.value = Math.min(rd.cz, 30);
       shaderUniforms.uLineW.value = rd.cuts <= 10 ? 0.0044 : rd.cuts <= 50 ? 0.0030 : rd.cuts <= 250 ? 0.0021 : 0.0014;
 
-      const cutMat = S3D.cloneMaterialWithGridCuts(modelEntry.baseMaterial, shaderUniforms);
+      const styledBase = S3D.applyMaterialStyleToBase(modelEntry.baseMaterial, objDef, materialStyle);
+      const cutMat = S3D.cloneMaterialWithGridCuts(styledBase, shaderUniforms);
       cutMat.clippingPlanes = [clipPlane];
       cutMat.clipShadows = true;
       cutMat.side = THREE.DoubleSide;
@@ -238,12 +237,13 @@
       intactMesh.receiveShadow = true;
       objectRoot.add(intactMesh);
 
-      // Exact model-matched diced cubes from 64x64 rasterized occupancy
+      // Exact model-matched volumetric diced cubes from 64x64 rasterized occupancy!
       voxels = [];
       const dx = occ.sx / rd.gx;
       const dy = occ.sy / rd.gy;
       const dz = occ.sz / rd.gz;
       const pieceHalfY = dy * 0.48;
+      voxelBoxScale = [dx * 0.94, dy * 0.94, dz * 0.94];
 
       for (let ix = 0; ix < rd.gx; ix++) {
         const x = occ.minX + ((ix + 0.5) / rd.gx) * occ.sx;
@@ -252,15 +252,14 @@
           for (let iz = 0; iz < rd.gz; iz++) {
             const z = occ.minZ + ((iz + 0.5) / rd.gz) * occ.sz;
             if (!occ.insideWorld(x, y, z)) continue;
-            const isOuter = !occ.insideWorld(x + dx, y, z) || !occ.insideWorld(x - dx, y, z)
-              || !occ.insideWorld(x, y + dy, z) || !occ.insideWorld(x, y - dy, z)
-              || !occ.insideWorld(x, y, z + dz) || !occ.insideWorld(x, y, z - dz);
-            const col = (isOuter && rng() < 0.70)
-              ? occ.sampleSkinWorld(x, z)
-              : occ.sampleFleshWorld(x, y, z);
+            const nx = ((x - occ.minX) / occ.sx) * 2 - 1;
+            const ny = ((y - occ.minY) / occ.sy) * 2 - 1;
+            const nz = ((z - occ.minZ) / occ.sz) * 2 - 1;
+            const col = occ.sampleFleshWorld(x, y, z);
             voxels.push({
               x, y, z,
               z0: z,
+              nx, ny, nz,
               vx: 0, vy: 0, vz: 0,
               rx: 0, ry: 0, rz: 0,
               vrx: (rng() - 0.5) * 9,
@@ -268,15 +267,33 @@
               vrz: (rng() - 0.5) * 9,
               halfY: pieceHalfY,
               released: false,
+              landed: false,
+              wobbleT: 0,
               col,
             });
           }
         }
       }
 
-      const boxGeo = new THREE.BoxGeometry(dx * 0.93, dy * 0.93, dz * 0.93);
-      const boxMat = new THREE.MeshStandardMaterial({ roughness: 0.44, metalness: 0.03, envMapIntensity: 0.35 });
-      instMesh = new THREE.InstancedMesh(boxGeo, boxMat, Math.max(1, voxels.length));
+      // Unit box scaled per-instance so volumetric GLSL shader receives exact [-0.5..0.5] local coordinates!
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const count = Math.max(1, voxels.length);
+      const origUvw = new Float32Array(count * 3);
+      const origHalf = new Float32Array(count * 3);
+      const hx = 1.0 / rd.gx, hy = 1.0 / rd.gy, hz = 1.0 / rd.gz;
+      for (let i = 0; i < voxels.length; i++) {
+        origUvw[i * 3] = voxels[i].nx;
+        origUvw[i * 3 + 1] = voxels[i].ny;
+        origUvw[i * 3 + 2] = voxels[i].nz;
+        origHalf[i * 3] = hx;
+        origHalf[i * 3 + 1] = hy;
+        origHalf[i * 3 + 2] = hz;
+      }
+      boxGeo.setAttribute('aOrigUvw', new THREE.InstancedBufferAttribute(origUvw, 3));
+      boxGeo.setAttribute('aOrigHalf', new THREE.InstancedBufferAttribute(origHalf, 3));
+
+      const boxMat = S3D.createVolumetricCubeMaterial(objDef, materialStyle);
+      instMesh = new THREE.InstancedMesh(boxGeo, boxMat, count);
       instMesh.castShadow = true;
       instMesh.receiveShadow = true;
       instMesh.visible = true;
@@ -287,8 +304,10 @@
         dummy.scale.set(0, 0, 0);
         dummy.updateMatrix();
         instMesh.setMatrixAt(i, dummy.matrix);
-        tmpColor.setHex(voxels[i].col);
-        instMesh.setColorAt(i, tmpColor);
+        if (materialStyle === 'realistic') {
+          tmpColor.setHex(voxels[i].col);
+          instMesh.setColorAt(i, tmpColor);
+        }
       }
       instMesh.instanceMatrix.needsUpdate = true;
       if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
@@ -465,7 +484,7 @@
         const frac = u - Math.floor(u);
         const zCut = occ.maxZ - (curIdx / (visTotalZ + 1)) * occ.sz;
 
-        const liftH = rd.cuts <= 10 ? occ.maxY + 0.55 : rd.cuts <= 50 ? occ.maxY + 0.30 : occ.maxY + 0.16;
+        const liftH = rd.cuts <= 10 ? occ.maxY + 0.28 : rd.cuts <= 50 ? occ.maxY + 0.20 : occ.maxY + 0.12;
         const downPhase = frac < 0.45
           ? 1 - Math.sin((frac / 0.45) * (Math.PI / 2))
           : Math.sin(((frac - 0.45) / 0.55) * (Math.PI / 2));
@@ -558,10 +577,21 @@
         }
       }
 
-      // Step falling diced cubes / fine powder physics + natural conical mound!
+      // Soft Jelly Squash & Jiggle deformation on the intact fruit when knife presses down!
+      if (materialStyle === 'jelly' && intactMesh && intactMesh.visible) {
+        const press = Math.max(0, 1 - knife.position.y / Math.max(0.2, occ.maxY));
+        const squish = press * 0.14 + Math.sin(roundTime * 22) * press * 0.03;
+        objectRoot.scale.set(1 + squish * 0.55, Math.max(0.78, 1 - squish), 1 + squish * 0.55);
+      } else {
+        objectRoot.scale.set(1, 1, 1);
+      }
+
+      // Step falling volumetric diced cubes / fine powder physics + natural conical mound!
       if (instMesh) {
         const sub = Math.min(effDt, 0.033);
         const isFine = rd.cuts >= 100;
+        const isJelly = materialStyle === 'jelly';
+        const [bsx, bsy, bsz] = voxelBoxScale;
         for (let i = 0; i < voxels.length; i++) {
           const v = voxels[i];
           if (!v.released) {
@@ -582,10 +612,13 @@
 
           if (v.y < floorY) {
             v.y = floorY;
-            v.vy = Math.abs(v.vy) > 0.75 ? -v.vy * (isPowderRound ? 0.12 : 0.22) : 0;
+            if (!v.landed) { v.landed = true; v.wobbleT = 0.001; }
+            const restitution = isJelly ? 0.36 : isPowderRound ? 0.12 : 0.22;
+            v.vy = Math.abs(v.vy) > 0.75 ? -v.vy * restitution : 0;
             v.vx *= 0.78; v.vz *= 0.78;
             v.vrx *= 0.74; v.vry *= 0.74; v.vrz *= 0.74;
           }
+          if (v.wobbleT > 0) v.wobbleT += sub;
           if (v.x < -2.65) { v.x = -2.65; v.vx = Math.abs(v.vx) * 0.3; }
           if (v.x > 2.65) { v.x = 2.65; v.vx = -Math.abs(v.vx) * 0.3; }
           if (v.z < -1.7) { v.z = -1.7; v.vz = Math.abs(v.vz) * 0.3; }
@@ -597,7 +630,12 @@
 
           dummy.position.set(v.x, v.y, v.z);
           dummy.rotation.set(v.rx, v.ry, v.rz);
-          dummy.scale.set(1, 1, 1);
+          if (isJelly && v.wobbleT > 0 && v.wobbleT < 1.2) {
+            const j = Math.sin(v.wobbleT * 24) * Math.exp(-v.wobbleT * 4.2) * 0.18;
+            dummy.scale.set(bsx * (1 + j), bsy * (1 - j), bsz * (1 + j));
+          } else {
+            dummy.scale.set(bsx, bsy, bsz);
+          }
           dummy.updateMatrix();
           instMesh.setMatrixAt(i, dummy.matrix);
         }
@@ -737,6 +775,7 @@
         let roundChanged = false;
         if (newCfg.studioTheme && newCfg.studioTheme !== themeId) { themeId = newCfg.studioTheme; envChanged = true; }
         if (newCfg.knifeStyle && newCfg.knifeStyle !== knifeStyle) { knifeStyle = newCfg.knifeStyle; envChanged = true; }
+        if (newCfg.materialStyle && newCfg.materialStyle !== materialStyle) { materialStyle = newCfg.materialStyle; roundChanged = true; }
         if (newCfg.cutDuration && newCfg.cutDuration !== durKey) {
           durKey = newCfg.cutDuration;
           rounds = buildRoundsForDuration(durKey);
@@ -775,8 +814,8 @@
     isCustom: true,
     uses3DObject: true,
     usesStudioOptions: true,
-    desc: '20 ortak 3D model, 6 stüdyo teması, 5 bıçak stili, 6 fazlı sessiz beklemeli ASMR kesim ve dürüst küp matematiği (10 → 1.000 kesim).',
-    defaults: { object3d: 'avocado', studioTheme: 'rustic-kitchen', knifeStyle: 'chef', cutDuration: '40s', soundPack: 'chop', questionText: '' },
+    desc: '20 ortak 3D model, hacimsel iç/dış doku, Jelibon/Cam/Islak materyal hissiyatı, 6 stüdyo teması ve 5 bıçak stili.',
+    defaults: { object3d: 'avocado', studioTheme: 'rustic-kitchen', knifeStyle: 'chef', materialStyle: 'realistic', cutDuration: '40s', soundPack: 'chop', questionText: '' },
     createSession,
   };
 })();
