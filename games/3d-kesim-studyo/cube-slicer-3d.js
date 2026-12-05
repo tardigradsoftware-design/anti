@@ -484,7 +484,7 @@
         const frac = u - Math.floor(u);
         const zCut = occ.maxZ - (curIdx / (visTotalZ + 1)) * occ.sz;
 
-        const liftH = rd.cuts <= 10 ? occ.maxY + 0.28 : rd.cuts <= 50 ? occ.maxY + 0.20 : occ.maxY + 0.12;
+        const liftH = Math.min(1.82, rd.cuts <= 10 ? occ.maxY + 0.24 : rd.cuts <= 50 ? occ.maxY + 0.18 : occ.maxY + 0.12);
         const downPhase = frac < 0.45
           ? 1 - Math.sin((frac / 0.45) * (Math.PI / 2))
           : Math.sin(((frac - 0.45) / 0.55) * (Math.PI / 2));

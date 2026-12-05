@@ -71,7 +71,7 @@
     {
       id: 'onion', name: 'Kırmızı Soğan (CC0 3D)', group: 'Gıda', sound: 'chop',
       url: 'assets/models/yellow_onion/yellow_onion_1k.gltf',
-      targetSize: 2.35, lieFlat: false, rotY: 0,
+      targetSize: 2.02, lieFlat: false, rotY: 0,
       // Remap the yellow-onion scan onto glossy red-onion purples (keeps real veins/bumps from the scan)
       recolor: { dark: 0x4a0d2a, mid: 0x8e2556, light: 0xd77aa6, roughness: 0.3 },
       skinColor: 0x8a2252,
@@ -161,7 +161,7 @@
       id: 'boot', name: 'Lastik Çizme (CC0 3D)', group: 'Günlük Nesne', sound: 'chop',
       url: 'assets/models/rubber_boots/rubber_boots_1k.gltf',
       nodeName: 'rubber_boots_r',
-      targetSize: 2.55, lieFlat: false, rotY: -0.65,
+      targetSize: 1.82, lieFlat: false, rotY: -0.65,
       interiorType: 'rubber',
       sampleInterior(nx, ny, nz) {
         if (ny < -0.68) return 0x20242a;
@@ -171,7 +171,7 @@
     {
       id: 'vase', name: 'Seramik Vazo (CC0 3D)', group: 'Günlük Nesne', sound: 'stone',
       url: 'assets/models/ceramic_vase_01/ceramic_vase_01_1k.gltf',
-      targetSize: 2.45, lieFlat: false, rotY: 0,
+      targetSize: 1.78, lieFlat: false, rotY: 0,
       interiorType: 'ceramic',
       sampleInterior(nx, ny, nz) {
         return Math.hypot(nx, nz) > 0.75 ? 0x8b6f5c : 0xd9cbb8;
@@ -2004,19 +2004,27 @@
     return map[objDef.id] || objDef.skinColor || 0x22c55e;
   }
 
-  // True 3D Volumetric Multi-Face Cube Material for InstancedMesh!
-  // Every pixel on every face of every diced cube evaluates its TRUE 3D position inside the fruit:
-  // -> Outer face of a border cube shows dark bumpy skin, while its 5 cut inner faces show moist flesh + pit/rings!
-  // -> Supports realistic (wet clearcoat fruit), jelly (translucent gummy), and glass (crystal)!
+  // True 3D Volumetric Multi-Face Cube Material for InstancedMesh — covers ALL 20 3D Models!
+  // Every pixel on every face of every diced cube evaluates its TRUE 3D position inside the object:
+  // -> Outer face of a border cube shows real skin/crust/rind/glaze, while its 5 cut inner faces show realistic textured interior!
   function createVolumetricCubeMaterial(objDef, materialStyle = 'realistic') {
     const typeMap = {
       avocado: 1, onion: 2, watermelon: 3, egg: 4, kiwi: 5,
-      burger: 6, cake: 7, sushi: 8, sand: 9, apple: 10, lemon: 11, soap: 12,
+      burger: 6, cake: 7, sushi: 8, sand: 9, apple: 10,
+      lemon: 11, soap: 12, pomegranate: 13, croissant: 14, chocolate: 15,
+      wood: 16, ceramic: 17, rubber: 18, duck: 19,
     };
     const modeId = typeMap[objDef.interiorType || objDef.id] || 0;
     const bumpTex = getFleshBumpTexture();
     const jellyHex = getJellyColorHex(objDef);
-    const skinHex = objDef.skinColor || 0x184214;
+    const defaultSkins = {
+      avocado: 0x153e11, onion: 0x8a2252, watermelon: 0x1d5e24, egg: 0xf7f5ef,
+      kiwi: 0x6b4e2e, burger: 0xcf8636, cake: 0xf48fb1, sushi: 0x142216,
+      sand: 0x2563eb, apple: 0xb51920, lemon: 0xf2c616, soap: 0x38bdf8,
+      pomegranate: 0xa62028, croissant: 0xb66c22, chocolate: 0x3b1c0e,
+      wood: 0x7c4a21, ceramic: 0xdcd6cc, rubber: 0x2b4738, duck: 0xf5c400,
+    };
+    const skinHex = objDef.skinColor || defaultSkins[objDef.interiorType || objDef.id] || 0x3b5930;
 
     let mat;
     if (materialStyle === 'jelly') {
@@ -2100,73 +2108,164 @@
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          // Normalize cube local position into [-1, 1] using unit box (-0.5..0.5 -> *2)
           vec3 lp = clamp(vCubeLocal * 2.0, -1.0, 1.0);
-          // True 3D normalized coordinate [-1..1] inside original fruit volume!
           vec3 p3 = vOrigUvw + lp * vOrigHalf;
           float r3 = length(p3);
-          float grain = (trdHash(floor(p3 * 52.0)) - 0.5) * 0.065;
+          float rxz = length(p3.xz);
+          float boxR = max(max(abs(p3.x), abs(p3.y)), abs(p3.z));
+          float grain = (trdHash(floor(p3 * 56.0)) - 0.5) * 0.075;
+          float pore  = (trdHash(floor(p3 * 22.0)) - 0.5) * 0.08;
           vec3 volCol = diffuseColor.rgb;
+          int ft = int(uFruitType + 0.5);
 
-          if (uFruitType > 0.5 && uFruitType < 1.5) {
-            // AVOCADO: bumpy dark Hass green ONLY on true outer surface (r3 > 0.90), moist creamy-to-green flesh + mahogany pit inside!
+          if (ft == 1) {
+            // 1. AVOCADO: Hass skin outer -> green-to-cream flesh -> mahogany pit + seed coat rim
             float pitD = length((p3 + vec3(0.12, 0.04, 0.0)) * vec3(1.85, 2.05, 2.05));
-            vec3 fleshInner = vec3(0.92, 0.95, 0.72);
-            vec3 fleshMid   = vec3(0.76, 0.88, 0.44);
-            vec3 fleshOuter = vec3(0.32, 0.58, 0.14);
-            vec3 pitCol     = vec3(0.54, 0.31, 0.15);
-            vec3 pitRim     = vec3(0.28, 0.12, 0.05);
-            vec3 fc = mix(fleshInner, fleshMid, smoothstep(0.35, 0.74, r3));
-            fc = mix(fc, fleshOuter, smoothstep(0.72, 0.90, r3));
+            vec3 fc = mix(vec3(0.92, 0.95, 0.72), vec3(0.76, 0.88, 0.44), smoothstep(0.35, 0.74, r3));
+            fc = mix(fc, vec3(0.32, 0.58, 0.14), smoothstep(0.72, 0.90, r3));
             fc = mix(fc, uSkinCol, smoothstep(0.89, 0.94, r3));
-            // Crisp 3D pit cross-section right across cut faces!
-            float isPitRim = 1.0 - smoothstep(0.56, 0.64, pitD);
-            float isPitIn  = 1.0 - smoothstep(0.49, 0.55, pitD);
-            fc = mix(fc, pitRim, isPitRim);
-            fc = mix(fc, pitCol, isPitIn);
+            fc = mix(fc, vec3(0.28, 0.12, 0.05), 1.0 - smoothstep(0.56, 0.64, pitD));
+            fc = mix(fc, vec3(0.54, 0.31, 0.15), 1.0 - smoothstep(0.49, 0.55, pitD));
             volCol = fc + grain;
-          } else if (uFruitType > 1.5 && uFruitType < 2.5) {
-            // RED ONION: crisp concentric purple & white rings on every cut face!
+          } else if (ft == 2) {
+            // 2. RED ONION: concentric purple & white crisp rings
             float rr = length(vec3(p3.x, p3.y * 0.55, p3.z));
             float ring = smoothstep(0.15, 0.42, sin(rr * 36.0));
             vec3 fc = mix(vec3(0.96, 0.92, 0.95), vec3(0.58, 0.12, 0.34), ring);
             fc = mix(fc, uSkinCol, smoothstep(0.88, 0.94, r3));
             volCol = fc + grain * 0.6;
-          } else if (uFruitType > 2.5 && uFruitType < 3.5) {
-            // WATERMELON: green rind outside -> crisp white pith -> ruby flesh with dark seeds!
+          } else if (ft == 3) {
+            // 3. WATERMELON: green rind -> white pith -> ruby flesh + black seeds
             vec3 fc = vec3(0.88, 0.14, 0.22);
             float seed = step(0.82, sin(p3.x * 22.0) * cos(p3.y * 22.0) * sin(p3.z * 22.0)) * step(0.25, r3) * (1.0 - step(0.68, r3));
             fc = mix(fc, vec3(0.08, 0.06, 0.05), seed);
             fc = mix(fc, vec3(0.88, 0.95, 0.78), smoothstep(0.76, 0.84, r3));
             fc = mix(fc, uSkinCol, smoothstep(0.86, 0.92, r3));
             volCol = fc + grain;
-          } else if (uFruitType > 3.5 && uFruitType < 4.5) {
-            // BOILED EGG: smooth porcelain white + golden yolk sphere!
-            float yd = length((p3 + vec3(0.0, 0.12, 0.0)) * 1.45);
-            vec3 fc = mix(vec3(0.97, 0.96, 0.92), vec3(0.96, 0.68, 0.06), 1.0 - smoothstep(0.56, 0.62, yd));
+          } else if (ft == 4) {
+            // 4. BOILED EGG: porcelain white + large vivid golden yolk sphere
+            float yd = length(p3 * 1.28);
+            vec3 fc = mix(vec3(0.97, 0.96, 0.92), vec3(0.98, 0.68, 0.04), 1.0 - smoothstep(0.62, 0.70, yd));
             volCol = fc + grain * 0.4;
-          } else if (uFruitType > 4.5 && uFruitType < 5.5) {
-            // KIWI: fuzzy brown skin -> emerald flesh -> seed ring -> pale core!
+          } else if (ft == 5) {
+            // 5. KIWI: brown skin -> emerald flesh -> black seed ring -> pale white core
             float rc = length(p3.yz);
             vec3 fc = mix(vec3(0.92, 0.96, 0.78), vec3(0.36, 0.70, 0.14), smoothstep(0.24, 0.34, rc));
             float ang = atan(p3.y, p3.z);
             float seed = step(0.75, sin(ang * 16.0)) * step(0.32, rc) * (1.0 - step(0.50, rc));
             fc = mix(fc, vec3(0.07, 0.07, 0.06), seed);
-            fc = mix(fc, vec3(0.42, 0.30, 0.18), smoothstep(0.86, 0.92, r3));
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.92, r3));
             volCol = fc + grain;
+          } else if (ft == 6) {
+            // 6. BURGER: golden bun crust -> crumb -> lettuce -> melted cheddar -> seared beef patty -> bottom bun
+            vec3 fc = vec3(0.93, 0.84, 0.62);
+            if (p3.y < -0.36) fc = vec3(0.92, 0.81, 0.58);
+            else if (p3.y < 0.02) fc = vec3(0.34, 0.16, 0.08) + pore * 0.7;
+            else if (p3.y < 0.18) fc = vec3(0.96, 0.72, 0.08);
+            else if (p3.y < 0.38) fc = vec3(0.28, 0.66, 0.16);
+            float crust = smoothstep(0.86, 0.94, rxz) * step(0.38, p3.y) + smoothstep(0.84, 0.94, p3.y);
+            fc = mix(fc, uSkinCol, clamp(crust, 0.0, 1.0));
+            volCol = fc + grain;
+          } else if (ft == 7) {
+            // 7. CAKE: glossy pink frosting top/sides -> chocolate sponge + 2 vanilla cream layers
+            vec3 fc = vec3(0.30, 0.14, 0.08) + pore;
+            float cream = (1.0 - smoothstep(0.10, 0.15, abs(p3.y - 0.14))) + (1.0 - smoothstep(0.09, 0.14, abs(p3.y + 0.34)));
+            fc = mix(fc, vec3(0.99, 0.96, 0.90), clamp(cream, 0.0, 1.0));
+            float frost = max(smoothstep(0.70, 0.82, p3.y), smoothstep(0.86, 0.94, rxz));
+            fc = mix(fc, vec3(0.96, 0.56, 0.70), frost);
+            volCol = fc + grain * 0.6;
+          } else if (ft == 8) {
+            // 8. SUSHI ROLL: dark nori wrap -> white rice grains -> coral salmon & green avocado core
+            float rc = length(p3.yz);
+            vec3 fc = vec3(0.96, 0.95, 0.91) + pore * 0.6;
+            if (rc < 0.38) fc = p3.y > 0.0 ? vec3(0.95, 0.42, 0.30) : vec3(0.46, 0.72, 0.20);
+            fc = mix(fc, uSkinCol, smoothstep(0.84, 0.91, rc));
+            volCol = fc + grain * 0.7;
+          } else if (ft == 9) {
+            // 9. KINETIC SAND CUBE: cobalt outer -> neon pink layer -> golden yellow core + crisp sand sparkle
+            vec3 fc = vec3(0.15, 0.39, 0.92);
+            if (boxR < 0.68) fc = vec3(0.93, 0.28, 0.60);
+            if (boxR < 0.38) fc = vec3(0.98, 0.80, 0.08);
+            volCol = fc + grain * 1.4;
+          } else if (ft == 10) {
+            // 10. RED APPLE: glossy crimson skin outer -> moist ivory flesh + dark core & seeds
+            vec3 fc = vec3(0.97, 0.94, 0.82);
+            float coreD = length(vec2(rxz * 1.6, p3.y * 0.85));
+            fc = mix(fc, vec3(0.88, 0.80, 0.58), 1.0 - smoothstep(0.28, 0.42, coreD));
+            fc = mix(fc, vec3(0.24, 0.12, 0.06), 1.0 - smoothstep(0.10, 0.16, coreD));
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.93, r3));
+            volCol = fc + grain * 0.7;
+          } else if (ft == 11) {
+            // 11. LEMON: bright yellow zest -> white pith -> juicy citrus segments + radial membranes
+            float rc = length(p3.yz);
+            float ang = atan(p3.y, p3.z);
+            float seg = 1.0 - smoothstep(0.06, 0.14, abs(sin(ang * 4.5)));
+            vec3 fc = mix(vec3(0.98, 0.89, 0.28), vec3(0.99, 0.97, 0.86), max(seg, 1.0 - smoothstep(0.08, 0.15, rc)));
+            fc = mix(fc, vec3(0.98, 0.96, 0.86), smoothstep(0.72, 0.80, rc));
+            fc = mix(fc, uSkinCol, smoothstep(0.84, 0.91, r3));
+            volCol = fc + grain;
+          } else if (ft == 12) {
+            // 12. SOAP BAR: sky-blue glossy soap with 3D pink & white marble swirl veins
+            float sw = sin(p3.x * 5.2 + p3.y * 3.8 + p3.z * 4.5);
+            vec3 fc = vec3(0.22, 0.74, 0.97);
+            fc = mix(fc, vec3(0.96, 0.45, 0.71), smoothstep(0.22, 0.42, sw));
+            fc = mix(fc, vec3(0.90, 0.97, 1.0), smoothstep(-0.45, -0.72, sw));
+            volCol = fc + grain * 0.4;
+          } else if (ft == 13) {
+            // 13. POMEGRANATE: crimson rind -> cream membrane -> dense ruby aril jewels!
+            float aril = sin(p3.x * 24.0) * cos(p3.y * 24.0) * sin(p3.z * 24.0);
+            vec3 fc = mix(vec3(0.62, 0.04, 0.14), vec3(0.86, 0.08, 0.22), smoothstep(-0.2, 0.5, aril));
+            fc = mix(fc, vec3(0.94, 0.86, 0.70), smoothstep(0.55, 0.72, aril));
+            fc = mix(fc, vec3(0.92, 0.82, 0.64), smoothstep(0.78, 0.86, r3));
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.93, r3));
+            volCol = fc + grain;
+          } else if (ft == 14) {
+            // 14. CROISSANT: golden-brown flaky crust outer -> airy layered buttery crumb inside
+            float layer = sin(p3.y * 26.0 + sin(p3.x * 8.0) * 1.4);
+            vec3 fc = mix(vec3(0.95, 0.86, 0.62), vec3(0.84, 0.70, 0.42), smoothstep(0.2, 0.7, layer)) + pore;
+            fc = mix(fc, uSkinCol, smoothstep(0.80, 0.90, r3));
+            volCol = fc + grain;
+          } else if (ft == 15) {
+            // 15. CHOCOLATE BAR: dark glossy cocoa shell -> rich golden caramel core
+            float inCore = (1.0 - smoothstep(0.36, 0.46, abs(p3.y))) * (1.0 - smoothstep(0.76, 0.86, abs(p3.x))) * (1.0 - smoothstep(0.66, 0.78, abs(p3.z)));
+            vec3 fc = mix(vec3(0.24, 0.11, 0.05), vec3(0.86, 0.50, 0.15), inCore);
+            volCol = fc + grain * 0.5;
+          } else if (ft == 16) {
+            // 16. WOODEN BOWL: stained walnut outer -> warm oak concentric wood rings inside
+            float ring = smoothstep(-0.2, 0.5, sin(length(p3.xz) * 28.0 + p3.y * 6.0));
+            vec3 fc = mix(vec3(0.78, 0.58, 0.34), vec3(0.56, 0.36, 0.18), ring);
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.93, r3));
+            volCol = fc + grain;
+          } else if (ft == 17) {
+            // 17. CERAMIC (Teacup / Vase): smooth glazed outer -> warm matte bisque porcelain interior
+            vec3 fc = mix(vec3(0.94, 0.92, 0.88), vec3(0.84, 0.80, 0.74), smoothstep(0.4, 0.85, r3));
+            fc = mix(fc, uSkinCol, smoothstep(0.86, 0.93, r3));
+            volCol = fc + grain * 0.5;
+          } else if (ft == 18) {
+            // 18. RUBBER BOOT: dark olive rubber outer + black tread sole -> soft cream fabric lining
+            vec3 fc = vec3(0.84, 0.81, 0.76);
+            fc = mix(fc, uSkinCol, smoothstep(0.76, 0.86, rxz));
+            if (p3.y < -0.62) fc = vec3(0.11, 0.12, 0.15);
+            volCol = fc + grain * 0.6;
+          } else if (ft == 19) {
+            // 19. RUBBER DUCK: bright yellow outer -> pale butter-yellow rubber interior
+            vec3 fc = mix(vec3(0.99, 0.94, 0.64), uSkinCol, smoothstep(0.78, 0.88, r3));
+            volCol = fc + grain * 0.4;
           } else {
             volCol = diffuseColor.rgb + grain;
           }
 
+          // Convert authored sRGB volumetric colors to Linear space (fixes pastel washout on watermelon/cake/chocolate/sand!)
+          vec3 linCol = pow(clamp(volCol, 0.0, 1.0), vec3(2.2));
           // Subtle soft-bevel edge AO darkening so cubes feel tactile & cut, not sharp CG plastic!
           vec3 edgeD = 1.0 - abs(lp);
           float minEdge = min(min(edgeD.x, edgeD.y), edgeD.z);
-          float edgeShade = mix(0.84, 1.0, smoothstep(0.0, 0.14, minEdge));
-          diffuseColor.rgb = clamp(volCol * edgeShade, 0.0, 1.0);
+          float edgeShade = mix(0.78, 1.0, smoothstep(0.0, 0.15, minEdge));
+          diffuseColor.rgb = linCol * edgeShade;
           `
         );
     };
-    mat.customProgramCacheKey = () => 'trd_volumetric_cube_v1_' + modeId;
+    mat.customProgramCacheKey = () => 'trd_volumetric_cube_v3_' + modeId;
     mat.needsUpdate = true;
     return mat;
   }
