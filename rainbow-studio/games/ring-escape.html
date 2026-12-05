@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Halka Kaçışı — RainbowASMR001</title>
+  <link rel="stylesheet" href="../shared/ui.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header id="top-nav" class="top-nav"></header>
+
+  <div class="studio-shell">
+    <main class="stage-col">
+      <div class="preview-box">
+        <canvas id="stage-canvas"></canvas>
+        <div id="export-overlay" class="export-overlay hidden">
+          <div style="font-weight:800;font-size:15px">⚡ MP4 Dışa Aktarılıyor...</div>
+          <div class="prog-track"><div id="export-bar" class="prog-fill"></div></div>
+          <div id="export-msg" style="font-size:12px;color:#cbd5e1">Hazırlanıyor...</div>
+        </div>
+      </div>
+      <div class="stage-footer"><span id="status-msg" class="status-msg">⭕ Halka Kaçışı hazır</span></div>
+    </main>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-game">⭕ Oyun Ayarları</button>
+        <button class="tab-btn" data-tab="tab-brand">🎨 Marka &amp; Reklam</button>
+      </div>
+      <div id="tab-game" class="tab-pane">
+        <div class="sec">
+          <div class="btn-row">
+            <button id="btn-play" class="btn btn-primary">▶ Başlat</button>
+            <button id="btn-reset" class="btn">↺ Sıfırla</button>
+          </div>
+          <button id="btn-export" class="btn btn-export">⚡ Oynatmadan Hızlı MP4 İndir</button>
+        </div>
+        <div class="sec grid-2">
+          <div class="field"><label>Halka Sayısı</label>
+            <select id="ring-n"><option value="10">10 Halka</option><option value="16" selected>16 Halka</option><option value="24">24 Halka</option></select>
+          </div>
+          <div class="field"><label>Top Sayısı</label>
+            <select id="ball-n"><option value="1" selected>1 Top (Klasik)</option><option value="2">2 Top (Yarış)</option><option value="4">4 Top (Kaos)</option></select>
+          </div>
+          <div class="field"><label>Dönme Hızı</label>
+            <select id="rot-spd"><option value="0.7">Yavaş</option><option value="1" selected>Normal</option><option value="1.5">Hızlı</option></select>
+          </div>
+          <div class="field"><label>Kapı Genişliği</label>
+            <select id="gap-sz"><option value="0.52">Dar</option><option value="0.68" selected>Orta</option><option value="0.88">Geniş</option></select>
+          </div>
+        </div>
+      </div>
+      <div id="tab-brand" class="tab-pane hidden"></div>
+    </aside>
+  </div>
+
+  <script src="../shared/brand.js"></script>
+  <script src="../shared/audio.js"></script>
+  <script src="../shared/exporter.js"></script>
+  <script src="../shared/studio-shell.js"></script>
+  <script>
+  (() => {
+    const canvas = document.getElementById('stage-canvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status-msg');
+    const shell = RS.initStudioShell({ title: 'Halka Kaçışı', icon: '⭕' });
+
+    const st = { ringN: 16, ballN: 1, rotSpd: 1, gapSz: 0.68, playing: false, exporting: false, rings: [], balls: [], sparks: [], broken: 0, t: 0, endHold: 0 };
+
+    function resetSim(start = false) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52;
+      const pal = RS.getPalette();
+      st.rings = []; st.balls = []; st.sparks = []; st.broken = 0; st.t = 0; st.endHold = 0;
+
+      const minR = 66 * sc, maxR = Math.min(W * 0.43, H * 0.34);
+      for (let i = 0; i < st.ringN; i++) {
+        const r = minR + (i / Math.max(1, st.ringN - 1)) * (maxR - minR);
+        st.rings.push({
+          r, ang: i * 0.42, spd: (0.9 + (i % 4) * 0.28) * (i % 2 === 0 ? 1 : -1),
+          gap: st.gapSz, alive: true, col: pal[i % pal.length],
+        });
+      }
+      for (let i = 0; i < st.ballN; i++) {
+        const a = (i / st.ballN) * Math.PI * 2 + 0.4;
+        st.balls.push({
+          x: cx + Math.cos(a) * 18 * sc, y: cy + Math.sin(a) * 18 * sc,
+          vx: Math.cos(a) * 170 * sc, vy: -190 * sc,
+          r: 13 * sc, col: pal[(i * 2) % pal.length], trail: [], score: 0,
+        });
+      }
+      st.playing = start;
+      document.getElementById('btn-play').textContent = start ? '⏸ Duraklat' : '▶ Başlat';
+    }
+
+    function normAng(a) { return ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); }
+
+    function stepSim(dt, simT, emitSfx) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52;
+      st.t += dt;
+
+      for (const r of st.rings) if (r.alive) r.ang += r.spd * st.rotSpd * dt;
+
+      const grav = 620 * sc;
+      const firstAlive = st.rings.find(r => r.alive);
+
+      for (const b of st.balls) {
+        b.vy += grav * dt;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 22) b.trail.shift();
+
+        if (firstAlive) {
+          const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy) || 1;
+          if (d + b.r >= firstAlive.r) {
+            const ang = normAng(Math.atan2(dy, dx));
+            const gStart = normAng(firstAlive.ang);
+            const diff = normAng(ang - gStart);
+            if (diff < firstAlive.gap) {
+              // Escaped through the gate -> shatter ring!
+              firstAlive.alive = false;
+              st.broken++; b.score++;
+              emitSfx({ type: 'marimba', t: simT, note: st.broken, dur: 0.30 });
+              for (let k = 0; k < 28; k++) {
+                const pa = (k / 28) * Math.PI * 2;
+                st.sparks.push({
+                  x: cx + Math.cos(pa) * firstAlive.r, y: cy + Math.sin(pa) * firstAlive.r,
+                  vx: Math.cos(pa) * (120 + Math.random() * 190) * sc,
+                  vy: Math.sin(pa) * (120 + Math.random() * 190) * sc,
+                  col: firstAlive.col, life: 0.7,
+                });
+              }
+            } else {
+              // Bounce off ring interior
+              const nx = dx / d, ny = dy / d;
+              b.x = cx + nx * (firstAlive.r - b.r);
+              b.y = cy + ny * (firstAlive.r - b.r);
+              const vn = b.vx * nx + b.vy * ny;
+              if (vn > 0) {
+                b.vx -= 1.98 * vn * nx; b.vy -= 1.98 * vn * ny;
+                // Keep energetic bounce speed
+                const spd = Math.hypot(b.vx, b.vy);
+                if (spd < 380 * sc) { b.vx *= 1.07; b.vy *= 1.07; }
+                emitSfx({ type: 'pop', t: simT, freq: 240 + st.broken * 22 });
+              }
+            }
+          }
+        }
+      }
+
+      for (let i = st.sparks.length - 1; i >= 0; i--) {
+        const p = st.sparks[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) st.sparks.splice(i, 1);
+      }
+
+      if (!firstAlive) {
+        if (st.endHold === 0) emitSfx({ type: 'win', t: simT });
+        st.endHold += dt;
+        if (st.endHold >= 1.8) {
+          st.playing = false; document.getElementById('btn-play').textContent = '▶ Başlat';
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function render(nowSec = 0) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const cx = W / 2, cy = H * 0.52;
+      RS.drawBackground(ctx, W, H, nowSec);
+
+      // Draw concentric rings with gap
+      for (const r of st.rings) {
+        if (!r.alive) continue;
+        ctx.save();
+        ctx.strokeStyle = r.col;
+        ctx.lineWidth = 7 * sc;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = r.col; ctx.shadowBlur = 10 * sc;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r.r, r.ang + r.gap, r.ang + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sparks
+      for (const p of st.sparks) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 0.7);
+        ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 4 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Balls + glowing trails
+      for (const b of st.balls) {
+        for (let i = 1; i < b.trail.length; i++) {
+          ctx.strokeStyle = b.col;
+          ctx.globalAlpha = (i / b.trail.length) * 0.45;
+          ctx.lineWidth = (i / b.trail.length) * b.r * 1.4;
+          ctx.beginPath(); ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y); ctx.lineTo(b.trail[i].x, b.trail[i].y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.save();
+        ctx.shadowColor = b.col; ctx.shadowBlur = 14 * sc;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = b.col; ctx.lineWidth = 4 * sc; ctx.stroke();
+        ctx.restore();
+      }
+
+      const isTr = RS.cfg.lang === 'tr';
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 10 * sc;
+      ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.round(52*sc)}px Inter, system-ui, sans-serif`;
+      ctx.fillText(`${st.broken} / ${st.ringN}`, W / 2, H * 0.11);
+      ctx.fillStyle = '#f0c46c'; ctx.font = `800 ${Math.round(22*sc)}px Inter, system-ui, sans-serif`;
+      ctx.fillText(isTr ? 'KIRILAN HALKA' : 'RINGS ESCAPED', W / 2, H * 0.155);
+      ctx.restore();
+
+      RS.drawBrandAndAd(ctx, W, H);
+    }
+
+    document.getElementById('ring-n').onchange = e => { st.ringN = Number(e.target.value); resetSim(false); };
+    document.getElementById('ball-n').onchange = e => { st.ballN = Number(e.target.value); resetSim(false); };
+    document.getElementById('rot-spd').onchange = e => st.rotSpd = Number(e.target.value);
+    document.getElementById('gap-sz').onchange = e => { st.gapSz = Number(e.target.value); resetSim(false); };
+    document.getElementById('btn-play').onclick = () => {
+      RS.audio.ensure();
+      if (st.playing) { st.playing = false; document.getElementById('btn-play').textContent = '▶ Devam'; }
+      else if (st.broken >= st.ringN) resetSim(true);
+      else { st.playing = true; document.getElementById('btn-play').textContent = '⏸ Duraklat'; }
+    };
+    document.getElementById('btn-reset').onclick = () => resetSim(false);
+
+    document.getElementById('btn-export').onclick = async () => {
+      if (st.exporting) return;
+      st.exporting = true; st.playing = false;
+      shell.showExport(true, 2, 'MP4 hazırlanıyor...');
+      try {
+        const res = await RS.exportFastMp4({
+          canvas, fps: 30, estSec: 22, maxDurationSec: 50,
+          fileName: `ring_escape_${st.ringN}.mp4`,
+          onProgress: (p, m) => shell.showExport(true, p, m),
+          setup: () => resetSim(true),
+          step: (dt, t, emit) => stepSim(dt, t, emit),
+          render: () => render(st.t),
+        });
+        statusEl.textContent = `✅ İndirildi (${res.sizeMB} MB · ${res.sec}s)`;
+      } catch (e) { statusEl.textContent = '⚠️ Hata: ' + e.message; }
+      finally { st.exporting = false; shell.showExport(false); resetSim(false); }
+    };
+
+    resetSim(false);
+    let prev = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (st.exporting) return;
+      const dt = Math.min(0.04, (now - prev) / 1000); prev = now;
+      if (st.playing) stepSim(dt, now / 1000, ev => RS.audio.play(ev));
+      render(now / 1000);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

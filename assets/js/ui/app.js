@@ -252,6 +252,72 @@
       group.appendChild(items);
       container.appendChild(group);
     });
+
+    // External Integrated Module Folder: RainbowASMR001 Studio (9 Games + 11 Local .GLB Models)
+    const RAINBOW_GAMES = [
+      { name: '🏠 Rainbow Ana Menü', url: 'rainbow-studio/index.html', badge: 'MODÜL' },
+      { name: '🥑 3D Meyve Doğrama (.GLB)', url: 'rainbow-studio/games/fruit-3d.html', badge: '11 GLB' },
+      { name: '🍉 Havadaki Meyve Kesme', url: 'rainbow-studio/games/air-slice.html', badge: '3D' },
+      { name: '🍌 Piksel Meyve Tahmin', url: 'rainbow-studio/games/pixel-fruit.html', badge: 'Viral' },
+      { name: '🔨 1 Top vs Makine (6 Makine)', url: 'rainbow-studio/games/machine-split.html', badge: 'Hit' },
+      { name: '⭕ Halka Kaçışı (Ring Escape)', url: 'rainbow-studio/games/ring-escape.html', badge: 'Yeni Stil' },
+      { name: '🏁 Bilye Yarışı (Marble Race)', url: 'rainbow-studio/games/marble-race.html', badge: 'Yeni Stil' },
+      { name: '🎵 Müzikli Neon Toplar', url: 'rainbow-studio/games/musical-balls.html', badge: 'Yeni Stil' },
+      { name: '⚔️ Yörünge Savaşı (Orbit Brawl)', url: 'rainbow-studio/games/orbit-brawl.html', badge: 'Yeni Stil' },
+      { name: '🥤 Hangi Bardakta Zar Var?', url: 'rainbow-studio/games/cup-shuffle.html', badge: 'Viral' },
+    ].filter((g) => !q || g.name.toLowerCase().includes(q) || 'rainbow'.includes(q));
+
+    if (RAINBOW_GAMES.length > 0) {
+      const rGroup = document.createElement('div');
+      rGroup.className = 'folder-group' + (q ? ' open' : '');
+      const rToggle = document.createElement('button');
+      rToggle.className = 'folder-toggle';
+      rToggle.innerHTML = `
+        <span class="folder-toggle-left">
+          <svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <span>🌈 RainbowASMR Modülü</span>
+        </span>
+        <span class="folder-count">${RAINBOW_GAMES.length}</span>
+      `;
+      rToggle.onclick = () => rGroup.classList.toggle('open');
+      const rItems = document.createElement('div');
+      rItems.className = 'folder-items';
+      RAINBOW_GAMES.forEach((g) => {
+        const btn = document.createElement('button');
+        btn.className = 'game-item';
+        btn.innerHTML = `<span>${g.name}</span><span class="${badgeClass(g.badge)}">${g.badge}</span>`;
+        btn.onclick = () => {
+          closeAllOverlays();
+          openRainbowModule(g.url, g.name);
+        };
+        rItems.appendChild(btn);
+      });
+      rGroup.appendChild(rToggle);
+      rGroup.appendChild(rItems);
+      container.appendChild(rGroup);
+    }
+  }
+
+  function openRainbowModule(url = 'rainbow-studio/index.html', title = '🌈 RainbowASMR001 Modülü') {
+    if (liveStreamActive) stopLiveStream();
+    if (engine) engine.setPaused(true);
+    const viewer = $('module-viewer');
+    const frame = $('module-frame');
+    const titleEl = $('module-title');
+    const sel = $('sel-rainbow-jump');
+    const lnk = $('lnk-module-newtab');
+    if (titleEl) titleEl.textContent = title;
+    if (sel) sel.value = url;
+    if (lnk) lnk.href = url;
+    if (frame) frame.src = url;
+    if (viewer) viewer.style.display = 'flex';
+  }
+
+  function closeRainbowModule() {
+    const viewer = $('module-viewer');
+    const frame = $('module-frame');
+    if (viewer) viewer.style.display = 'none';
+    if (frame) frame.src = 'about:blank';
   }
 
   function renderQuickStrip() {
@@ -452,6 +518,16 @@
     if ($('sel-live-pool')) {
       $('sel-live-pool').onchange = () => {
         if (liveStreamActive) playNextLiveSegment();
+      };
+    }
+
+    // RainbowASMR001 Module Viewer Controls
+    if ($('btn-rainbow-hub')) $('btn-rainbow-hub').onclick = () => openRainbowModule('rainbow-studio/index.html', '🌈 RainbowASMR001 Modülü');
+    if ($('btn-module-back')) $('btn-module-back').onclick = () => closeRainbowModule();
+    if ($('sel-rainbow-jump')) {
+      $('sel-rainbow-jump').onchange = (e) => {
+        const opt = e.target.options[e.target.selectedIndex];
+        openRainbowModule(e.target.value, opt ? opt.textContent : '🌈 RainbowASMR001 Modülü');
       };
     }
 

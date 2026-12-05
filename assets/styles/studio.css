@@ -1092,3 +1092,53 @@ body.clean-stream .exit-clean-btn {
   display: inline-flex;
 }
 
+/* ─── RainbowASMR001 Integrated Module Viewer ─── */
+.btn-rainbow {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(56, 189, 248, 0.22));
+  border-color: rgba(236, 72, 153, 0.45);
+  color: #f8fafc;
+}
+.btn-rainbow:hover {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.36), rgba(56, 189, 248, 0.36));
+  border-color: rgba(244, 114, 182, 0.8);
+}
+
+.module-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+}
+.module-bar {
+  height: 48px;
+  padding: 0 12px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.module-bar-left, .module-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.module-bar-left strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.module-frame {
+  width: 100%;
+  flex: 1;
+  border: none;
+  background: #0b0d12;
+}
+
+

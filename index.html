@@ -41,6 +41,9 @@
     </div>
 
     <div class="topbar-right">
+      <button id="btn-rainbow-hub" class="btn btn-rainbow" type="button" title="RainbowASMR001 Modülü (9 Oyun + 11 Gerçek .GLB)">
+        <span>🌈 Rainbow</span>
+      </button>
       <button id="btn-live-stream" class="btn btn-live" type="button" title="Arka arkaya karışık 24/7 ASMR Canlı Yayın Modu">
         <span class="live-dot"></span>
         <span>Canlı Yayın</span>
@@ -60,6 +63,32 @@
   </header>
 
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <!-- Embedded External Module Viewer (RainbowASMR001 Studio + 11 GLB Models) -->
+  <section id="module-viewer" class="module-viewer" style="display:none;" aria-label="RainbowASMR Modülü">
+    <div class="module-bar">
+      <div class="module-bar-left">
+        <button id="btn-module-back" class="btn btn-sm btn-primary" type="button">← TRD Stüdyo</button>
+        <strong id="module-title">🌈 RainbowASMR001 Modülü</strong>
+      </div>
+      <div class="module-bar-right">
+        <select id="sel-rainbow-jump" class="select-compact" aria-label="Rainbow Oyunu Seç">
+          <option value="rainbow-studio/index.html">🏠 Rainbow Ana Menü (9 Oyun)</option>
+          <option value="rainbow-studio/games/fruit-3d.html">🥑 3D Meyve Doğrama (11 .GLB)</option>
+          <option value="rainbow-studio/games/air-slice.html">🍉 Havadaki Meyve Kesme</option>
+          <option value="rainbow-studio/games/pixel-fruit.html">🍌 Piksel Meyve Tahmin</option>
+          <option value="rainbow-studio/games/machine-split.html">🔨 1 Top vs Makine (6 Makine)</option>
+          <option value="rainbow-studio/games/ring-escape.html">⭕ Halka Kaçışı (Ring Escape)</option>
+          <option value="rainbow-studio/games/marble-race.html">🏁 Bilye Yarışı (Marble Race)</option>
+          <option value="rainbow-studio/games/musical-balls.html">🎵 Müzikli Neon Toplar</option>
+          <option value="rainbow-studio/games/orbit-brawl.html">⚔️ Yörünge Savaşı (Orbit Brawl)</option>
+          <option value="rainbow-studio/games/cup-shuffle.html">🥤 Hangi Bardakta Zar Var?</option>
+        </select>
+        <a id="lnk-module-newtab" class="btn btn-sm" href="rainbow-studio/index.html" target="_blank" rel="noopener">↗ Tam Sayfa</a>
+      </div>
+    </div>
+    <iframe id="module-frame" class="module-frame" title="RainbowASMR001 Modülü" allowfullscreen></iframe>
+  </section>
 
   <!-- OBS / Fullscreen Clean Stream Exit Pill -->
   <button id="btn-exit-clean" class="exit-clean-btn" type="button" title="Temiz Ekran Modundan Çık (ESC / F)">✕ Stüdyoya Dön</button>

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilye Yarışı — RainbowASMR001</title>
+  <link rel="stylesheet" href="../shared/ui.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header id="top-nav" class="top-nav"></header>
+
+  <div class="studio-shell">
+    <main class="stage-col">
+      <div class="preview-box">
+        <canvas id="stage-canvas"></canvas>
+        <div id="export-overlay" class="export-overlay hidden">
+          <div style="font-weight:800;font-size:15px">⚡ MP4 Dışa Aktarılıyor...</div>
+          <div class="prog-track"><div id="export-bar" class="prog-fill"></div></div>
+          <div id="export-msg" style="font-size:12px;color:#cbd5e1">Hazırlanıyor...</div>
+        </div>
+      </div>
+      <div class="stage-footer"><span id="status-msg" class="status-msg">🏁 Bilye Yarışı hazır</span></div>
+    </main>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-game">🏁 Yarış Ayarları</button>
+        <button class="tab-btn" data-tab="tab-brand">🎨 Marka &amp; Reklam</button>
+      </div>
+      <div id="tab-game" class="tab-pane">
+        <div class="sec">
+          <div class="btn-row">
+            <button id="btn-play" class="btn btn-primary">▶ Yarışı Başlat</button>
+            <button id="btn-reset" class="btn">↺ Yeni Parkur</button>
+          </div>
+          <button id="btn-export" class="btn btn-export">⚡ Oynatmadan Hızlı MP4 İndir</button>
+        </div>
+        <div class="sec grid-2">
+          <div class="field"><label>Yarışmacı Sayısı</label>
+            <select id="racer-n"><option value="6">6 Bilye</option><option value="10" selected>10 Bilye</option><option value="16">16 Bilye</option></select>
+          </div>
+          <div class="field"><label>Tema</label>
+            <select id="racer-theme">
+              <option value="flags" selected>🌍 Ülke Bayrakları</option>
+              <option value="fruits">🍓 Meyve Yarışı</option>
+              <option value="colors">🌈 Gökkuşağı Topları</option>
+            </select>
+          </div>
+          <div class="field"><label>Parkur Uzunluğu</label>
+            <select id="track-len"><option value="3200">Kısa (~15s)</option><option value="4800" selected>Orta (~25s)</option><option value="7200">Uzun (~40s)</option></select>
+          </div>
+          <div class="field"><label>Hız</label>
+            <select id="race-spd"><option value="0.85">0.85x</option><option value="1" selected>1x</option><option value="1.3">1.3x</option></select>
+          </div>
+        </div>
+      </div>
+      <div id="tab-brand" class="tab-pane hidden"></div>
+    </aside>
+  </div>
+
+  <script src="../shared/brand.js"></script>
+  <script src="../shared/audio.js"></script>
+  <script src="../shared/exporter.js"></script>
+  <script src="../shared/studio-shell.js"></script>
+  <script>
+  (() => {
+    const FLAGS = [
+      ['🇹🇷','TR','#e11d48'],['🇧🇷','BR','#16a34a'],['🇯🇵','JP','#f8fafc'],['🇩🇪','DE','#eab308'],
+      ['🇫🇷','FR','#2563eb'],['🇪🇸','ES','#dc2626'],['🇮🇹','IT','#22c55e'],['🇺🇸','US','#3b82f6'],
+      ['🇬🇧','UK','#ef4444'],['🇰🇷','KR','#60a5fa'],['🇦🇷','AR','#38bdf8'],['🇲🇽','MX','#15803d'],
+      ['🇨🇦','CA','#f43f5e'],['🇦🇺','AU','#1d4ed8'],['🇳🇱','NL','#f97316'],['🇵🇹','PT','#059669'],
+    ];
+    const FRUIT_RACERS = [
+      ['🍓','Çilek','#e11d48'],['🍊','Portakal','#f97316'],['🍋','Limon','#eab308'],['🥝','Kivi','#84cc16'],
+      ['🍉','Karpuz','#16a34a'],['🥑','Avokado','#15803d'],['🍇','Üzüm','#9333ea'],['🍒','Kiraz','#dc2626'],
+      ['🍍','Ananas','#f59e0b'],['🍑','Şeftali','#fb7185'],['🍎','Elma','#ef4444'],['🍌','Muz','#facc15'],
+      ['🫐','Mersin','#3b82f6'],['🥭','Mango','#fb923c'],['🍐','Armut','#a3e635'],['🥥','Kokos','#e2e8f0'],
+    ];
+
+    const canvas = document.getElementById('stage-canvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status-msg');
+    const shell = RS.initStudioShell({ title: 'Bilye Yarışı', icon: '🏁' });
+
+    const st = {
+      racerN: 10, theme: 'flags', trackLen: 4800, speed: 1,
+      playing: false, exporting: false,
+      t: 0, camY: 0, marbles: [], pegs: [], bars: [], finished: [], endHold: 0,
+    };
+
+    function resetSim(start = false) {
+      const W = canvas.width, sc = W / 720;
+      const pal = RS.getPalette();
+      st.t = 0; st.camY = 0; st.finished = []; st.endHold = 0;
+      st.marbles = []; st.pegs = []; st.bars = [];
+
+      const src = st.theme === 'flags' ? FLAGS : FRUIT_RACERS;
+      const laneW = W * 0.78, left = (W - laneW) / 2;
+      for (let i = 0; i < st.racerN; i++) {
+        const info = src[i % src.length];
+        st.marbles.push({
+          x: left + ((i + 0.5) / st.racerN) * laneW,
+          y: 120 * sc + (i % 2) * 32 * sc,
+          vx: (Math.random() - 0.5) * 90 * sc,
+          vy: 0,
+          r: 20 * sc,
+          emoji: st.theme === 'colors' ? '' : info[0],
+          name: st.theme === 'colors' ? `#${i + 1}` : info[1],
+          col: st.theme === 'colors' ? pal[i % pal.length] : info[2],
+          done: false, finishTime: 0,
+        });
+      }
+
+      // Generate obstacle course: staggered pegs + rotating spinner bars
+      const len = st.trackLen * sc;
+      for (let y = 340 * sc; y < len - 220 * sc; y += 135 * sc) {
+        const rowType = Math.floor(y / (135 * sc)) % 4;
+        if (rowType === 2) {
+          // Rotating spinner bar
+          st.bars.push({ x: W * 0.34, y, len: 135 * sc, ang: Math.random() * 6, spd: 2.3 });
+          st.bars.push({ x: W * 0.66, y, len: 135 * sc, ang: Math.random() * 6, spd: -2.3 });
+        } else {
+          const cols = rowType % 2 === 0 ? 5 : 4;
+          for (let c = 0; c < cols; c++) {
+            const px = left + ((c + 0.5) / cols) * laneW;
+            st.pegs.push({ x: px, y, r: 14 * sc });
+          }
+        }
+      }
+
+      st.playing = start;
+      document.getElementById('btn-play').textContent = start ? '⏸ Duraklat' : '▶ Yarışı Başlat';
+    }
+
+    function stepSim(dt, simT, emitSfx) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const sDt = dt * st.speed;
+      st.t += sDt;
+      const finishY = st.trackLen * sc;
+      const leftWall = W * 0.08, rightWall = W * 0.92;
+      const grav = 680 * sc;
+
+      for (const bar of st.bars) bar.ang += bar.spd * sDt;
+
+      let leadY = 0;
+      for (const m of st.marbles) {
+        if (m.done) { leadY = Math.max(leadY, m.y); continue; }
+        m.vy += grav * sDt;
+        m.vy = Math.min(m.vy, 720 * sc);
+        m.x += m.vx * sDt; m.y += m.vy * sDt;
+
+        // Walls
+        if (m.x - m.r < leftWall) { m.x = leftWall + m.r; m.vx = Math.abs(m.vx) * 0.72 + 25 * sc; }
+        if (m.x + m.r > rightWall) { m.x = rightWall - m.r; m.vx = -Math.abs(m.vx) * 0.72 - 25 * sc; }
+
+        // Peg collisions
+        for (const p of st.pegs) {
+          if (Math.abs(m.y - p.y) > 45 * sc) continue;
+          const dx = m.x - p.x, dy = m.y - p.y, minD = m.r + p.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minD * minD && d2 > 0.01) {
+            const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+            m.x = p.x + nx * minD; m.y = p.y + ny * minD;
+            const vn = m.vx * nx + m.vy * ny;
+            if (vn < 0) {
+              m.vx -= 1.65 * vn * nx + (Math.random() - 0.5) * 35 * sc;
+              m.vy -= 1.65 * vn * ny;
+              emitSfx({ type: 'pop', t: simT, freq: 380 + Math.random() * 240, minGap: 0.05 });
+            }
+          }
+        }
+
+        // Spinner bar collisions
+        for (const b of st.bars) {
+          if (Math.abs(m.y - b.y) > b.len) continue;
+          const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+          const rx = m.x - b.x, ry = m.y - b.y;
+          const along = Math.max(-b.len * 0.5, Math.min(b.len * 0.5, rx * ca + ry * sa));
+          const cx = b.x + ca * along, cy = b.y + sa * along;
+          const dx = m.x - cx, dy = m.y - cy, minD = m.r + 7 * sc;
+          const d = Math.hypot(dx, dy);
+          if (d < minD && d > 0.01) {
+            const nx = dx / d, ny = dy / d;
+            m.x = cx + nx * minD; m.y = cy + ny * minD;
+            m.vx += nx * 240 * sc; m.vy += ny * 180 * sc - 90 * sc;
+            emitSfx({ type: 'marimba', t: simT, note: Math.floor(Math.random() * 8), minGap: 0.07 });
+          }
+        }
+
+        if (m.y >= finishY) {
+          m.done = true; m.y = finishY; m.vx = 0; m.vy = 0; m.finishTime = st.t;
+          st.finished.push(m);
+          if (st.finished.length === 1) emitSfx({ type: 'win', t: simT });
+          else emitSfx({ type: 'marimba', t: simT, note: 10 - st.finished.length });
+        }
+        leadY = Math.max(leadY, m.y);
+      }
+
+      // Marble-marble bumps
+      for (let i = 0; i < st.marbles.length; i++) {
+        const a = st.marbles[i]; if (a.done) continue;
+        for (let j = i + 1; j < st.marbles.length; j++) {
+          const b = st.marbles[j]; if (b.done) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, minD = a.r + b.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minD * minD && d2 > 0.01) {
+            const d = Math.sqrt(d2), ov = (minD - d) * 0.5, nx = dx / d, ny = dy / d;
+            a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+          }
+        }
+      }
+
+      const targetCam = Math.max(0, Math.min(finishY - H * 0.65, leadY - H * 0.45));
+      st.camY += (targetCam - st.camY) * Math.min(1, sDt * 5.5);
+
+      if (st.finished.length >= Math.min(3, st.racerN)) {
+        st.endHold += sDt;
+        if (st.endHold >= 2.1) {
+          st.playing = false; document.getElementById('btn-play').textContent = '▶ Yarışı Başlat';
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function render(nowSec = 0) {
+      const W = canvas.width, H = canvas.height, sc = W / 720;
+      const pal = RS.getPalette();
+      RS.drawBackground(ctx, W, H, nowSec);
+
+      ctx.save();
+      ctx.translate(0, -st.camY);
+
+      // Track walls
+      const leftWall = W * 0.08, rightWall = W * 0.92;
+      const finishY = st.trackLen * sc;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 6 * sc;
+      ctx.beginPath(); ctx.moveTo(leftWall, 0); ctx.lineTo(leftWall, finishY + 120 * sc);
+      ctx.moveTo(rightWall, 0); ctx.lineTo(rightWall, finishY + 120 * sc); ctx.stroke();
+
+      // Finish checkered line
+      const sq = 22 * sc;
+      for (let x = leftWall; x < rightWall - sq; x += sq) {
+        for (let r = 0; r < 2; r++) {
+          ctx.fillStyle = (Math.floor((x - leftWall) / sq) + r) % 2 === 0 ? '#ffffff' : '#111111';
+          ctx.fillRect(x, finishY + r * sq, sq, sq);
+        }
+      }
+
+      // Pegs
+      for (const p of st.pegs) {
+        if (p.y < st.camY - 60 || p.y > st.camY + H + 60) continue;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal[2]; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Spinner bars
+      for (const b of st.bars) {
+        if (b.y < st.camY - 180 || b.y > st.camY + H + 180) continue;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.ang);
+        ctx.fillStyle = pal[1]; ctx.beginPath(); ctx.roundRect(-b.len/2, -7*sc, b.len, 14*sc, 7*sc); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 8*sc, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Marbles
+      for (const m of st.marbles) {
+        ctx.save();
+        ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 3 * sc; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        if (m.emoji) {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `${Math.round(m.r * 1.25)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+          ctx.fillText(m.emoji, m.x, m.y + 1);
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Top live leaderboard / Winner banner
+      const sorted = [...st.marbles].sort((a, b) => (b.done ? 1e9 - b.finishTime : b.y) - (a.done ? 1e9 - a.finishTime : a.y));
+      ctx.save();
+      ctx.fillStyle = 'rgba(10,12,15,0.72)';
+      ctx.beginPath(); ctx.roundRect(W * 0.14, 24 * sc, W * 0.72, 62 * sc, 16 * sc); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff'; ctx.font = `800 ${Math.round(24 * sc)}px Inter, system-ui, sans-serif`;
+      const top3 = sorted.slice(0, 3).map((m, i) => `${['🥇','🥈','🥉'][i]} ${m.emoji || m.name}`).join('   ');
+      ctx.fillText(top3, W / 2, 55 * sc);
+
+      if (st.finished.length > 0) {
+        const w = st.finished[0];
+        ctx.fillStyle = 'rgba(12,16,20,0.86)';
+        ctx.beginPath(); ctx.roundRect(W * 0.16, H * 0.40, W * 0.68, 120 * sc, 20 * sc); ctx.fill();
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3 * sc; ctx.stroke();
+        ctx.fillStyle = '#ffd166'; ctx.font = `900 ${Math.round(28*sc)}px Inter, system-ui, sans-serif`;
+        ctx.fillText(RS.cfg.lang === 'tr' ? '🏆 KAZANAN' : '🏆 WINNER', W / 2, H * 0.40 + 38 * sc);
+        ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.round(42*sc)}px Inter, system-ui, sans-serif`;
+        ctx.fillText(`${w.emoji} ${w.name}`, W / 2, H * 0.40 + 84 * sc);
+      }
+      ctx.restore();
+
+      RS.drawBrandAndAd(ctx, W, H);
+    }
+
+    document.getElementById('racer-n').onchange = e => { st.racerN = Number(e.target.value); resetSim(false); };
+    document.getElementById('racer-theme').onchange = e => { st.theme = e.target.value; resetSim(false); };
+    document.getElementById('track-len').onchange = e => { st.trackLen = Number(e.target.value); resetSim(false); };
+    document.getElementById('race-spd').onchange = e => st.speed = Number(e.target.value);
+    document.getElementById('btn-play').onclick = () => {
+      RS.audio.ensure();
+      if (st.playing) { st.playing = false; document.getElementById('btn-play').textContent = '▶ Devam'; }
+      else if (st.finished.length >= Math.min(3, st.racerN)) resetSim(true);
+      else { st.playing = true; document.getElementById('btn-play').textContent = '⏸ Duraklat'; }
+    };
+    document.getElementById('btn-reset').onclick = () => resetSim(false);
+
+    document.getElementById('btn-export').onclick = async () => {
+      if (st.exporting) return;
+      st.exporting = true; st.playing = false;
+      shell.showExport(true, 2, 'MP4 hazırlanıyor...');
+      try {
+        const res = await RS.exportFastMp4({
+          canvas, fps: 30, estSec: 24, maxDurationSec: 60,
+          fileName: `marble_race_${st.theme}.mp4`,
+          onProgress: (p, m) => shell.showExport(true, p, m),
+          setup: () => resetSim(true),
+          step: (dt, t, emit) => stepSim(dt, t, emit),
+          render: () => render(st.t),
+        });
+        statusEl.textContent = `✅ İndirildi (${res.sizeMB} MB · ${res.sec}s)`;
+      } catch (e) { statusEl.textContent = '⚠️ Hata: ' + e.message; }
+      finally { st.exporting = false; shell.showExport(false); resetSim(false); }
+    };
+
+    resetSim(false);
+    let prev = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (st.exporting) return;
+      const dt = Math.min(0.04, (now - prev) / 1000); prev = now;
+      if (st.playing) stepSim(dt, now / 1000, ev => RS.audio.play(ev));
+      render(now / 1000);
+    }
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
