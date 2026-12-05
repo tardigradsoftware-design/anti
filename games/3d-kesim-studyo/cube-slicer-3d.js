@@ -171,7 +171,7 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
       if (!capMat) {
-        capMat = S3D.createStyledCapMaterial(objDef, materialStyle);
+        capMat = S3D.createStyledCapMaterial(objDef, materialStyle, shaderUniforms);
       }
       capMesh = new THREE.Mesh(geo, capMat);
       capMesh.position.z = zWorld - 0.002;

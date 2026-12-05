@@ -2270,11 +2270,12 @@
     return mat;
   }
 
-  // Wet physical cap material (or translucent jelly/glass) matching the volumetric diced cubes!
-  function createStyledCapMaterial(objDef, materialStyle = 'realistic') {
+  // Wet physical cap material (or translucent jelly/glass) with exact matching X & Y cut-grid grooves!
+  function createStyledCapMaterial(objDef, materialStyle = 'realistic', cutUniforms = null) {
     const jellyHex = getJellyColorHex(objDef);
+    let mat;
     if (materialStyle === 'jelly') {
-      return new THREE.MeshPhysicalMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: jellyHex,
         roughness: 0.08,
         metalness: 0.0,
@@ -2285,9 +2286,8 @@
         clearcoatRoughness: 0.04,
         side: THREE.DoubleSide,
       });
-    }
-    if (materialStyle === 'glass') {
-      return new THREE.MeshPhysicalMaterial({
+    } else if (materialStyle === 'glass') {
+      mat = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(jellyHex).lerp(new THREE.Color(0xffffff), 0.35),
         roughness: 0.02,
         metalness: 0.0,
@@ -2297,18 +2297,70 @@
         clearcoat: 1.0,
         side: THREE.DoubleSide,
       });
+    } else {
+      mat = new THREE.MeshPhysicalMaterial({
+        map: getInteriorTexture(objDef.interiorType),
+        bumpMap: getFleshBumpTexture(),
+        bumpScale: 0.014,
+        roughness: 0.26,
+        metalness: 0.02,
+        clearcoat: 0.50,
+        clearcoatRoughness: 0.20,
+        envMapIntensity: 0.65,
+        side: THREE.DoubleSide,
+      });
     }
-    return new THREE.MeshPhysicalMaterial({
-      map: getInteriorTexture(objDef.interiorType),
-      bumpMap: getFleshBumpTexture(),
-      bumpScale: 0.014,
-      roughness: 0.26,
-      metalness: 0.02,
-      clearcoat: 0.50,
-      clearcoatRoughness: 0.20,
-      envMapIntensity: 0.65,
-      side: THREE.DoubleSide,
-    });
+
+    if (cutUniforms) {
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, cutUniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vCapPos;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCapPos = position;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vCapPos;
+            uniform vec3 uBoxMin;
+            uniform vec3 uBoxMax;
+            uniform float uCutsX;
+            uniform float uCutsY;
+            uniform float uTotalX;
+            uniform float uTotalY;
+            uniform float uLineW;
+            `
+          )
+          .replace(
+            '#include <dithering_fragment>',
+            `
+            vec2 uvw = clamp((vCapPos.xy - uBoxMin.xy) / max(vec2(0.001), uBoxMax.xy - uBoxMin.xy), 0.0, 1.0);
+            float gSeam = 0.0;
+            if (uCutsX > 0.5 && uTotalX > 0.5) {
+              float tx = (1.0 - uvw.x) * (uTotalX + 1.0);
+              float idx = floor(tx + 0.5);
+              if (idx >= 1.0 && idx <= uCutsX) {
+                float d = abs(tx - idx) / (uTotalX + 1.0);
+                gSeam = max(gSeam, 1.0 - smoothstep(uLineW * 0.22, uLineW * 0.85, d));
+              }
+            }
+            if (uCutsY > 0.5 && uTotalY > 0.5) {
+              float ty = (1.0 - uvw.y) * (uTotalY + 1.0);
+              float idy = floor(ty + 0.5);
+              if (idy >= 1.0 && idy <= uCutsY) {
+                float d = abs(ty - idy) / (uTotalY + 1.0);
+                gSeam = max(gSeam, 1.0 - smoothstep(uLineW * 0.22, uLineW * 0.85, d));
+              }
+            }
+            // Crisp dark knife-cut groove continuing seamlessly across the exposed interior face!
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.22, gSeam * 0.85);
+            #include <dithering_fragment>`
+          );
+      };
+      mat.customProgramCacheKey = () => 'trd_cap_grid_v1_' + materialStyle;
+      mat.needsUpdate = true;
+    }
+    return mat;
   }
 
   function applyMaterialStyleToBase(baseMat, objDef, materialStyle = 'realistic') {
