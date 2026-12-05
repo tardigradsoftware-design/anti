@@ -45,16 +45,30 @@
     let objDef = S3D.getObject3D(objId);
     let rounds = buildRoundsForDuration(durKey);
 
+    const CAM_PRESETS = [
+      { pos: [-1.35, 5.15, 7.55], look: [0.05, 0.42, 0.08] }, // Left 3/4 Studio
+      { pos: [1.35, 5.10, 7.55],  look: [-0.05, 0.42, 0.08] }, // Right 3/4 Studio
+      { pos: [-0.45, 6.20, 6.65], look: [0.0, 0.35, 0.12] },   // High Macro Top-3/4
+      { pos: [0.90, 4.25, 7.90],  look: [0.0, 0.48, 0.05] },   // Low Heroic Close-Up
+    ];
+    const seedCamOffset = Math.floor(rng() * CAM_PRESETS.length);
+    const seedFlipBase = rng() < 0.5 ? 0 : 1;
+
     let scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1080 / 1920, 0.1, 60);
-    // Locked high 3/4 view (~40° down), object centered at ~54% height, ~40% frame width
-    camera.position.set(-1.35, 5.15, 7.55);
-    camera.lookAt(0.05, 0.42, 0.08);
+    let activeCam = CAM_PRESETS[seedCamOffset];
+    camera.position.set(...activeCam.pos);
+    camera.lookAt(...activeCam.look);
 
     let knife = null;
     let ghosts = [];
     let objectRoot = null;
+    let dropletMesh = null;
+    const DROP_MAX = 56;
+    const droplets = [];
+    for (let i = 0; i < DROP_MAX; i++) droplets.push({ x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
     let voxelBoxScale = [0.2, 0.2, 0.2];
+    let roundFlipX = 0;
 
     function rebuildStudioScene() {
       scene = new THREE.Scene();
@@ -82,6 +96,20 @@
         ghosts.push(gh);
       }
 
+      // Glossy flying juice / crumb micro-droplets on every chop!
+      const dGeo = new THREE.SphereGeometry(0.026, 6, 6);
+      const dMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.12,
+        metalness: 0.0,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.88,
+      });
+      dropletMesh = new THREE.InstancedMesh(dGeo, dMat, DROP_MAX);
+      dropletMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(dropletMesh);
+
       objectRoot = new THREE.Group();
       scene.add(objectRoot);
     }
@@ -99,6 +127,7 @@
       uTotalX: { value: 4 },
       uTotalY: { value: 3 },
       uTotalZ: { value: 3 },
+      uFlipX: { value: 0 },
       uLineW: { value: 0.0042 },
       uLineColor: { value: new THREE.Color(0xdfecc2) },
     };
@@ -313,8 +342,23 @@
       if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
       scene.add(instMesh);
 
+      // Per-round YouTube anti-repetition variety: alternate camera angle & cut direction (Right->Left vs Left->Right)!
+      activeCam = CAM_PRESETS[(seedCamOffset + idx) % CAM_PRESETS.length];
+      camera.position.set(...activeCam.pos);
+      camera.lookAt(...activeCam.look);
+
+      roundFlipX = (seedFlipBase + idx) % 2;
+      shaderUniforms.uFlipX.value = roundFlipX;
+
+      if (dropletMesh && dropletMesh.material) {
+        const juiceHex = occ.sampleFleshWorld(0, occ.minY + occ.sy * 0.5, 0);
+        dropletMesh.material.color.setHex(juiceHex);
+      }
+
       // Frame 0 instant hook: knife already mid-chop above the FIRST exact X cut plane!
-      const firstX = occ.maxX - (1 / (shaderUniforms.uTotalX.value + 1)) * occ.sx;
+      const firstX = roundFlipX > 0.5
+        ? occ.minX + (1 / (shaderUniforms.uTotalX.value + 1)) * occ.sx
+        : occ.maxX - (1 / (shaderUniforms.uTotalX.value + 1)) * occ.sx;
       knife.visible = true;
       knife.rotation.set(0, -Math.PI / 2, 0);
       knife.position.set(firstX, occ.maxY * 0.72, -0.35);
@@ -322,17 +366,35 @@
 
     setupRound(0);
 
+    function emitDroplets(x, y, z, count) {
+      for (let n = 0; n < count; n++) {
+        const d = droplets[Math.floor(rng() * DROP_MAX)];
+        d.x = x + (rng() - 0.5) * 0.25;
+        d.y = Math.max(0.08, y + (rng() - 0.5) * 0.25);
+        d.z = z + (rng() - 0.5) * 0.25;
+        d.vx = (rng() - 0.5) * 3.4;
+        d.vy = 1.4 + rng() * 2.6;
+        d.vz = (rng() - 0.35) * 3.0;
+        d.life = 0.28 + rng() * 0.26;
+      }
+    }
+
     function maybePushChop(audio, minGap, pitchBoost) {
-      // Reference rule: slow phases hit every cut; fast phases cap at ~26 hits/sec (dense ASMR texture!)
+      // Reference rule: slow phases hit every cut; fast phases cap at ~26 hits/sec + stereo knife pan!
       if (roundTime - lastChopSoundTime >= minGap) {
         lastChopSoundTime = roundTime;
+        const pan = Math.max(-0.65, Math.min(0.65, (knife ? knife.position.x : 0) / 1.8));
         audio.push({
           type: 'chop',
-          material: objDef.material || 'crisp',
+          material: materialStyle === 'jelly' ? 'jelly' : (objDef.material || 'crisp'),
+          pan,
           pitchBoost: pitchBoost || 0,
           intensity: 0.76,
           variant: rng(),
         });
+        if (knife && modelEntry) {
+          emitDroplets(knife.position.x, Math.min(modelEntry.occ.maxY * 0.7, 0.75), Math.max(-0.8, Math.min(0.8, knife.position.z)), 4);
+        }
       }
     }
 
@@ -358,6 +420,11 @@
       roundTime += effDt;
       totalTime += dt;
 
+      // Subtle organic camera breathing drift per round (unique visual flow per video!)
+      const drift = Math.sin(roundTime * 0.45 + roundIdx * 1.7) * 0.16;
+      camera.position.set(activeCam.pos[0] + drift, activeCam.pos[1] + Math.cos(roundTime * 0.35) * 0.08, activeCam.pos[2]);
+      camera.lookAt(...activeCam.look);
+
       // Exact measured 6-phase split from reference-analysis.md:
       // axis1: 0.00..0.26 | hold1: 0.26..0.32 | axis2: 0.32..0.56 | hold2: 0.56..0.62 | axis3: 0.62..0.92 | tail: 0.92..1.00
       const tNorm = Math.min(1, roundTime / rd.dur);
@@ -367,16 +434,17 @@
       const soundMinGap = rd.cuts <= 10 ? 0.14 : rd.cuts <= 50 ? 0.065 : 0.038; // <= ~26 hits/sec
 
       if (tNorm < tA1) {
-        // ─── PHASE 1: AXIS 1 — VERTICAL CHOPS RIGHT → LEFT (EXACT xCut!) ───
+        // ─── PHASE 1: AXIS 1 — VERTICAL CHOPS (ALTERNATING RIGHT->LEFT / LEFT->RIGHT, EXACT xCut!) ───
         const p = tNorm / tA1;
         const visTotalX = shaderUniforms.uTotalX.value;
         const u = p * visTotalX;
         const curIdx = Math.min(visTotalX, Math.floor(u) + 1);
         const frac = u - Math.floor(u);
-        const xCut = occ.maxX - (curIdx / (visTotalX + 1)) * occ.sx;
+        const xCut = roundFlipX > 0.5
+          ? occ.minX + (curIdx / (visTotalX + 1)) * occ.sx
+          : occ.maxX - (curIdx / (visTotalX + 1)) * occ.sx;
 
-        // Shrink lift on fast rounds (reference-analysis.md Section 5)
-        const liftH = rd.cuts <= 10 ? occ.maxY + 0.52 : rd.cuts <= 50 ? occ.maxY + 0.28 : occ.maxY + 0.14;
+        const liftH = Math.min(1.82, rd.cuts <= 10 ? occ.maxY + 0.36 : rd.cuts <= 50 ? occ.maxY + 0.24 : occ.maxY + 0.14);
         const downPhase = frac < 0.45
           ? 1 - Math.sin((frac / 0.45) * (Math.PI / 2))
           : Math.sin(((frac - 0.45) / 0.55) * (Math.PI / 2));
@@ -394,10 +462,11 @@
 
         if (useGhosts) {
           const stepX = occ.sx / (visTotalX + 1);
+          const dirSign = roundFlipX > 0.5 ? -1 : 1;
           const gCount = rd.cuts >= 1000 ? 6 : rd.cuts >= 250 ? 5 : 4;
           for (let g = 0; g < ghosts.length; g++) {
-            const gx = xCut + (g + 1) * stepX * (rd.cuts >= 500 ? 1.15 : 1.0);
-            if (g < gCount && gx <= occ.maxX + 0.15) {
+            const gx = xCut + dirSign * (g + 1) * stepX * (rd.cuts >= 500 ? 1.15 : 1.0);
+            if (g < gCount && gx >= occ.minX - 0.15 && gx <= occ.maxX + 0.15) {
               ghosts[g].visible = true;
               ghosts[g].rotation.set(0, -Math.PI / 2, 0);
               ghosts[g].position.set(gx, 0.03 + (g % 2) * (rd.cuts >= 500 ? 0.12 : 0.26), -0.35);
@@ -417,9 +486,10 @@
         displayCuts = rd.cx;
         hideGhosts();
         const firstY = occ.maxY - (1 / (shaderUniforms.uTotalY.value + 1)) * occ.sy;
+        const endX = roundFlipX > 0.5 ? occ.maxX : occ.minX;
         knife.visible = true;
         knife.rotation.set(lerp(0, -Math.PI / 2, hp), lerp(-Math.PI / 2, 0, hp), 0);
-        knife.position.set(lerp(occ.minX, 0.35, hp), lerp(occ.maxY + 0.45, Math.max(0.06, firstY), hp), lerp(-0.35, occ.maxZ + 0.58, hp));
+        knife.position.set(lerp(endX, 0.35, hp), lerp(occ.maxY + 0.45, Math.max(0.06, firstY), hp), lerp(-0.35, occ.maxZ + 0.58, hp));
       } else if (tNorm < tA2) {
         // ─── PHASE 2: AXIS 2 — FLAT HORIZONTAL SLICES TOP → BOTTOM (ALTERNATING SAWING!) ───
         const p = (tNorm - tH1) / (tA2 - tH1);
@@ -640,6 +710,31 @@
           instMesh.setMatrixAt(i, dummy.matrix);
         }
         instMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Step glossy flying juice/crumb micro-droplets
+      if (dropletMesh) {
+        const sub = Math.min(effDt, 0.033);
+        for (let i = 0; i < DROP_MAX; i++) {
+          const d = droplets[i];
+          if (d.life > 0) {
+            d.life -= sub;
+            d.vy -= 11.5 * sub;
+            d.x += d.vx * sub;
+            d.y += d.vy * sub;
+            d.z += d.vz * sub;
+            if (d.y < 0.015) { d.y = 0.015; d.vy = 0; d.vx *= 0.6; d.vz *= 0.6; }
+            const sc = Math.max(0, Math.min(1, d.life * 3.2));
+            dummy.position.set(d.x, d.y, d.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(sc, sc, sc);
+          } else {
+            dummy.scale.set(0, 0, 0);
+          }
+          dummy.updateMatrix();
+          dropletMesh.setMatrixAt(i, dummy.matrix);
+        }
+        dropletMesh.instanceMatrix.needsUpdate = true;
       }
 
       // Hard cut directly to next round (zero filler, true silence on cut!)

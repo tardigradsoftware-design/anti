@@ -1372,6 +1372,7 @@
           uniform float uTotalX;
           uniform float uTotalY;
           uniform float uTotalZ;
+          uniform float uFlipX;
           uniform float uLineW;
           uniform vec3 uLineColor;
           `
@@ -1382,9 +1383,10 @@
           vec3 uvw = clamp((vCutPos - uBoxMin) / max(vec3(0.001), uBoxMax - uBoxMin), 0.0, 1.0);
           float seamCore = 0.0;
           float seamRim = 0.0;
-          // X cuts sweep from right (1.0) to left (0.0)
+          // X cuts sweep Right->Left (uFlipX < 0.5) or Left->Right (uFlipX > 0.5)
           if (uCutsX > 0.5 && uTotalX > 0.5) {
-            float tx = (1.0 - uvw.x) * (uTotalX + 1.0);
+            float ux = uFlipX > 0.5 ? uvw.x : (1.0 - uvw.x);
+            float tx = ux * (uTotalX + 1.0);
             float idx = floor(tx + 0.5);
             if (idx >= 1.0 && idx <= uCutsX) {
               float d = abs(tx - idx) / (uTotalX + 1.0);
@@ -1513,9 +1515,7 @@
         const i = t * 3 + k;
         const px = posAttr.getX(i), py = posAttr.getY(i), pz = posAttr.getZ(i);
         vP[k][0] = px; vP[k][1] = py; vP[k][2] = pz;
-        vN[k][0] = normAttr.getX(i); vN[k][1] = normAttr.getY(i); vN[k][2] = normAttr.getZ(i);
-        vU[k][0] = uvAttr.getX(i); vU[k][1] = uvAttr.getY(i);
-        dist[k] = (px - cx) * nx + (py - cy) * ny + (pz - cz) * nz - offset;
+        vN[k][0] = normAttr.getX(i); vN[k][1] = normAttr.gett[k] = (px - cx) * nx + (py - cy) * ny + (pz - cz) * nz - offset;
       }
 
       const p0 = dist[0] >= 0, p1 = dist[1] >= 0, p2 = dist[2] >= 0;
@@ -1841,6 +1841,7 @@
         new THREE.PlaneGeometry(26, 18),
         isLightWall
           ? new THREE.MeshStandardMaterial({ color: theme.bg, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.12 })
+          : new THREE.MeshStandardMaterial({ map: wallTex, color: theme.id === 'neoenvMapIntensity: 0.12 })
           : new THREE.MeshStandardMaterial({ map: wallTex, color: theme.id === 'neon-night' ? 0x6d5cae : 0xffffff, roughness: 0.82, metalness: 0.03, envMapIntensity: 0.12 })
       );
       wall.position.set(0, 6.2, -5.8);
@@ -2124,8 +2125,7 @@
             vec3 fc = mix(vec3(0.92, 0.95, 0.72), vec3(0.76, 0.88, 0.44), smoothstep(0.35, 0.74, r3));
             fc = mix(fc, vec3(0.32, 0.58, 0.14), smoothstep(0.72, 0.90, r3));
             fc = mix(fc, uSkinCol, smoothstep(0.89, 0.94, r3));
-            fc = mix(fc, vec3(0.28, 0.12, 0.05), 1.0 - smoothstep(0.56, 0.64, pitD));
-            fc = mix(fc, vec3(0.54, 0.31, 0.15), 1.0 - smoothstep(0.49, 0.55, pitD));
+            fc = mix(fc, vec3(0.28, 0.12, 0.0.49, 0.55, pitD));
             volCol = fc + grain;
           } else if (ft == 2) {
             // 2. RED ONION: concentric purple & white crisp rings
@@ -2328,6 +2328,7 @@
             uniform float uCutsY;
             uniform float uTotalX;
             uniform float uTotalY;
+            uniform float uFlipX;
             uniform float uLineW;
             `
           )
@@ -2337,7 +2338,8 @@
             vec2 uvw = clamp((vCapPos.xy - uBoxMin.xy) / max(vec2(0.001), uBoxMax.xy - uBoxMin.xy), 0.0, 1.0);
             float gSeam = 0.0;
             if (uCutsX > 0.5 && uTotalX > 0.5) {
-              float tx = (1.0 - uvw.x) * (uTotalX + 1.0);
+              float ux = uFlipX > 0.5 ? uvw.x : (1.0 - uvw.x);
+              float tx = ux * (uTotalX + 1.0);
               float idx = floor(tx + 0.5);
               if (idx >= 1.0 && idx <= uCutsX) {
                 float d = abs(tx - idx) / (uTotalX + 1.0);
@@ -2426,5 +2428,8 @@
     cloneMaterialWithPlaneCuts,
     sliceGeometryByPlane,
     sliceMeshByPlanes,
+  };
+})();
+hByPlanes,
   };
 })();
