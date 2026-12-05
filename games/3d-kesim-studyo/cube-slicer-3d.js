@@ -39,24 +39,39 @@
 
     let objId = config.object3d || 'avocado';
     let themeId = config.studioTheme || 'rustic-kitchen';
+    let patternId = config.studioPattern || 'auto';
+    let decorId = config.studioDecor || 'auto';
+    let lightMood = config.lightMood || 'studio';
+    let cameraAngle = config.cameraAngle || 'auto';
     let knifeStyle = config.knifeStyle || 'chef';
     let materialStyle = config.materialStyle || 'realistic'; // realistic | jelly | glass
     let durKey = config.cutDuration || '40s';
     let objDef = S3D.getObject3D(objId);
     let rounds = buildRoundsForDuration(durKey);
 
+    const DECOR_POOL = ['minimal-herb', 'chef-tools', 'warm-candle', 'neon-accent'];
+    const seedDecor = DECOR_POOL[Math.floor(rng() * DECOR_POOL.length)];
+
     const CAM_PRESETS = [
-      { pos: [-1.35, 5.15, 7.55], look: [0.05, 0.42, 0.08] }, // Left 3/4 Studio
-      { pos: [1.35, 5.10, 7.55],  look: [-0.05, 0.42, 0.08] }, // Right 3/4 Studio
-      { pos: [-0.45, 6.20, 6.65], look: [0.0, 0.35, 0.12] },   // High Macro Top-3/4
-      { pos: [0.90, 4.25, 7.90],  look: [0.0, 0.48, 0.05] },   // Low Heroic Close-Up
+      { id: 'left',  pos: [-1.35, 5.15, 7.55], look: [0.05, 0.42, 0.08] }, // Left 3/4 Studio
+      { id: 'right', pos: [1.35, 5.10, 7.55],  look: [-0.05, 0.42, 0.08] }, // Right 3/4 Studio
+      { id: 'high',  pos: [-0.45, 6.20, 6.65], look: [0.0, 0.35, 0.12] },   // High Macro Top-3/4
+      { id: 'low',   pos: [0.90, 4.25, 7.90],  look: [0.0, 0.48, 0.05] },   // Low Heroic Close-Up
     ];
     const seedCamOffset = Math.floor(rng() * CAM_PRESETS.length);
     const seedFlipBase = rng() < 0.5 ? 0 : 1;
 
+    function pickCamForRound(idx) {
+      if (cameraAngle && cameraAngle !== 'auto') {
+        const found = CAM_PRESETS.find((c) => c.id === cameraAngle);
+        if (found) return found;
+      }
+      return CAM_PRESETS[(seedCamOffset + idx) % CAM_PRESETS.length];
+    }
+
     let scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1080 / 1920, 0.1, 60);
-    let activeCam = CAM_PRESETS[seedCamOffset];
+    let activeCam = pickCamForRound(0);
     camera.position.set(...activeCam.pos);
     camera.lookAt(...activeCam.look);
 
@@ -74,6 +89,9 @@
       scene = new THREE.Scene();
       S3D.buildStudioEnvironment(scene, {
         theme: themeId,
+        pattern: patternId,
+        decor: decorId === 'auto' ? seedDecor : decorId,
+        lightMood,
         boardW: 6.2,
         boardD: 4.1,
         boardSlot: false,
@@ -343,7 +361,7 @@
       scene.add(instMesh);
 
       // Per-round YouTube anti-repetition variety: alternate camera angle & cut direction (Right->Left vs Left->Right)!
-      activeCam = CAM_PRESETS[(seedCamOffset + idx) % CAM_PRESETS.length];
+      activeCam = pickCamForRound(idx);
       camera.position.set(...activeCam.pos);
       camera.lookAt(...activeCam.look);
 
@@ -870,6 +888,15 @@
         let envChanged = false;
         let roundChanged = false;
         if (newCfg.studioTheme && newCfg.studioTheme !== themeId) { themeId = newCfg.studioTheme; envChanged = true; }
+        if (newCfg.studioPattern && newCfg.studioPattern !== patternId) { patternId = newCfg.studioPattern; envChanged = true; }
+        if (newCfg.studioDecor && newCfg.studioDecor !== decorId) { decorId = newCfg.studioDecor; envChanged = true; }
+        if (newCfg.lightMood && newCfg.lightMood !== lightMood) { lightMood = newCfg.lightMood; envChanged = true; }
+        if (newCfg.cameraAngle && newCfg.cameraAngle !== cameraAngle) {
+          cameraAngle = newCfg.cameraAngle;
+          activeCam = pickCamForRound(roundIdx);
+          camera.position.set(...activeCam.pos);
+          camera.lookAt(...activeCam.look);
+        }
         if (newCfg.knifeStyle && newCfg.knifeStyle !== knifeStyle) { knifeStyle = newCfg.knifeStyle; envChanged = true; }
         if (newCfg.materialStyle && newCfg.materialStyle !== materialStyle) { materialStyle = newCfg.materialStyle; roundChanged = true; }
         if (newCfg.cutDuration && newCfg.cutDuration !== durKey) {
@@ -910,8 +937,8 @@
     isCustom: true,
     uses3DObject: true,
     usesStudioOptions: true,
-    desc: '20 ortak 3D model, hacimsel iç/dış doku, Jelibon/Cam/Islak materyal hissiyatı, 6 stüdyo teması ve 5 bıçak stili.',
-    defaults: { object3d: 'avocado', studioTheme: 'rustic-kitchen', knifeStyle: 'chef', materialStyle: 'realistic', cutDuration: '40s', soundPack: 'chop', questionText: '' },
+    desc: '20 ortak 3D model, 10 stüdyo teması, duvar desenleri, dekorlar, 4 ışık modu, 4 kamera açısı ve 5 bıçak stili.',
+    defaults: { object3d: 'avocado', studioTheme: 'rustic-kitchen', studioPattern: 'auto', studioDecor: 'auto', lightMood: 'studio', cameraAngle: 'auto', knifeStyle: 'chef', materialStyle: 'realistic', cutDuration: '40s', soundPack: 'chop', questionText: '' },
     createSession,
   };
 })();

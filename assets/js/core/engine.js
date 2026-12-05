@@ -37,13 +37,14 @@
   };
 
   class StudioEngine {
-    constructor(canvas, onTick, onStateChange) {
+    constructor(canvas, onTick, onStateChange, onFinished) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.canvas.width = 1080;
       this.canvas.height = 1920;
       this.onTick = onTick;
       this.onStateChange = onStateChange;
+      this.onFinished = onFinished;
 
       this.machineDef = null;
       this.seed = window.TRD.prng.randomSeed();
@@ -59,6 +60,7 @@
         preset: 'heap',
         palette: 'gemstone',
         background: 'obsidian',
+        bgPattern: 'auto',
         machineTheme: 'titanium',
         ballStyle: 'crystal',
         soundPack: 'pop',
@@ -67,9 +69,17 @@
         targetCount: 1000,
         questionText: '',
         channelName: '@TRDASMR',
-        object3d: 'avocado',     // shared 3D object selector
-        pixelSubject: 'banana',  // shared pixel guess subject
-        cupReveal: false,        // 8 cups finale reveal toggle
+        object3d: 'avocado',
+        studioTheme: 'rustic-kitchen',
+        studioPattern: 'auto',
+        studioDecor: 'auto',
+        lightMood: 'studio',
+        cameraAngle: 'auto',
+        knifeStyle: 'chef',
+        materialStyle: 'realistic',
+        cutDuration: '40s',
+        pixelSubject: 'banana',
+        cupReveal: false,
       });
 
       this.world = null;         // for classic PhysicsWorld machines
@@ -91,7 +101,7 @@
       this.world = null;
     }
 
-    loadMachine(machineDef, keepSeed = false) {
+    loadMachine(machineDef, keepSeed = false, autoPlay = false) {
       this.machineDef = machineDef;
       if (!keepSeed) {
         this.seed = window.TRD.prng.randomSeed();
@@ -105,6 +115,7 @@
         ballStyle: 'crystal',
         palette: 'gemstone',
         background: 'obsidian',
+        bgPattern: 'auto',
         machineTheme: 'titanium',
         soundPack: 'pop',
         targetCount: 1000,
@@ -114,10 +125,9 @@
       }
       window.TRD.audio.setPack(this.config.soundPack);
 
-      // Pause cleanly at Frame 0 whenever switching games — waits for user to click Başlat!
-      this.paused = true;
-      this.hasStarted = false;
-      this.restart(true, true);
+      this.paused = !autoPlay;
+      this.hasStarted = !!autoPlay;
+      this.restart(true, !autoPlay);
     }
 
     applyPreset(presetId) {
@@ -235,6 +245,7 @@
               this._notifyState();
               this.accum = 0;
               stepped = true;
+              if (this.onFinished) this.onFinished();
               break;
             }
           } else if (this.world) {
@@ -243,11 +254,11 @@
             if (this.world.broken) {
               this.postBreakTimer += stepDt;
               if (this.postBreakTimer > 2.8) {
-                // Stop cleanly at end instead of endlessly looping!
                 this.paused = true;
                 this._notifyState();
                 this.accum = 0;
                 stepped = true;
+                if (this.onFinished) this.onFinished();
                 break;
               }
             }

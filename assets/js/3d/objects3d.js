@@ -286,12 +286,16 @@
   ];
 
   const STUDIO_THEMES = [
-    { id: 'rustic-kitchen', name: 'Rustik Mutfak (Referans)', bg: 0x101412, wall: 'brick', counter: 0x76706b, boardTint: 0xffffff, keyCol: 0xfff7ec, rimCol: 0xbcd6ff },
-    { id: 'white-marble',   name: 'Beyaz Mermer Stüdyo',      bg: 0xe2e8f0, wall: 'marble', counter: 0xf1f5f9, boardTint: 0xeed9bc, keyCol: 0xffffff, rimCol: 0xcbd5e1 },
-    { id: 'chef-noir',      name: 'Chef Noir (Siyah Granit)', bg: 0x090b0f, wall: 'noir',   counter: 0x242830, boardTint: 0xb88656, keyCol: 0xfff3e0, rimCol: 0x60a5fa },
-    { id: 'pastel-candy',   name: 'Pastel Şeker Stüdyosu',    bg: 0xfce7f3, wall: 'pastel', counter: 0xfbcfe8, boardTint: 0xf7e3cc, keyCol: 0xfff8fa, rimCol: 0xf9a8d4 },
-    { id: 'hinoki-zen',     name: 'Hinoki Zen (Japon)',       bg: 0x1c1917, wall: 'zen',    counter: 0x44403c, boardTint: 0xf5deb3, keyCol: 0xfff6e5, rimCol: 0xfde68a },
-    { id: 'neon-night',     name: 'Neon Gece Stüdyosu',       bg: 0x070514, wall: 'neon',   counter: 0x1e1b4b, boardTint: 0xd4b08c, keyCol: 0xe0f2fe, rimCol: 0xe879f9 },
+    { id: 'rustic-kitchen', name: 'Rustik Mutfak (Referans)', bg: 0x101412, wall: 'brick',       counter: 0x76706b, boardTint: 0xffffff, keyCol: 0xfff7ec, rimCol: 0xbcd6ff },
+    { id: 'white-marble',   name: 'Beyaz Mermer Stüdyo',      bg: 0xe2e8f0, wall: 'marble-vein', counter: 0xf1f5f9, boardTint: 0xeed9bc, keyCol: 0xffffff, rimCol: 0xcbd5e1 },
+    { id: 'chef-noir',      name: 'Chef Noir (Siyah Granit)', bg: 0x090b0f, wall: 'hex-tile',    counter: 0x242830, boardTint: 0xb88656, keyCol: 0xfff3e0, rimCol: 0x60a5fa },
+    { id: 'pastel-candy',   name: 'Pastel Şeker Stüdyosu',    bg: 0xfce7f3, wall: 'herringbone', counter: 0xfbcfe8, boardTint: 0xf7e3cc, keyCol: 0xfff8fa, rimCol: 0xf9a8d4 },
+    { id: 'hinoki-zen',     name: 'Hinoki Zen (Japon)',       bg: 0x1c1917, wall: 'wood-slats',  counter: 0x44403c, boardTint: 0xf5deb3, keyCol: 0xfff6e5, rimCol: 0xfde68a },
+    { id: 'neon-night',     name: 'Neon Gece Stüdyosu',       bg: 0x070514, wall: 'hex-tile',    counter: 0x1e1b4b, boardTint: 0xd4b08c, keyCol: 0xe0f2fe, rimCol: 0xe879f9 },
+    { id: 'terracotta-med', name: 'Akdeniz Terrakota',        bg: 0x2a1812, wall: 'herringbone', counter: 0x9c6644, boardTint: 0xf0d5b4, keyCol: 0xffe8cc, rimCol: 0xfdba74 },
+    { id: 'emerald-bistro', name: 'Zümrüt Bistro',            bg: 0x071a14, wall: 'marble-vein', counter: 0x14332a, boardTint: 0xe2c499, keyCol: 0xf0fdf4, rimCol: 0x34d399 },
+    { id: 'sunset-loft',    name: 'Gün Batımı Loft',          bg: 0x1f1018, wall: 'wood-slats',  counter: 0x4a2c38, boardTint: 0xf2c99e, keyCol: 0xffd7a8, rimCol: 0xfb7185 },
+    { id: 'cyber-lab',      name: 'Fütüristik Laboratuvar',   bg: 0x08101c, wall: 'hex-tile',    counter: 0x1b2a41, boardTint: 0xdbeafe, keyCol: 0xe0f2fe, rimCol: 0x22d3ee },
   ];
 
   const KNIFE_STYLES = [
@@ -1775,13 +1779,208 @@
     return mesh;
   }
 
+  function getWallPatternTexture(patternId, theme) {
+    const isLight = theme.id === 'white-marble' || theme.id === 'pastel-candy';
+    const key = `wallpat_${patternId}_${isLight ? 'L' : 'D'}_${theme.id}`;
+    return makeCanvasTex(key, 512, 512, (g, w, h) => {
+      const baseHex = '#' + (theme.bg || 0x101412).toString(16).padStart(6, '0');
+      g.fillStyle = baseHex;
+      g.fillRect(0, 0, w, h);
+
+      if (patternId === 'herringbone') {
+        g.strokeStyle = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+        g.lineWidth = 3;
+        const step = 48;
+        for (let y = -h; y < h * 2; y += step) {
+          for (let x = -w; x < w * 2; x += step * 2) {
+            g.fillStyle = isLight ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.035)';
+            g.beginPath();
+            g.moveTo(x, y); g.lineTo(x + step, y + step); g.lineTo(x + step, y + step * 1.5); g.lineTo(x, y + step * 0.5);
+            g.closePath(); g.fill(); g.stroke();
+            g.fillStyle = isLight ? 'rgba(0,0,0,0.03)' : 'rgba(0,0,0,0.16)';
+            g.beginPath();
+            g.moveTo(x + step, y + step); g.lineTo(x + step * 2, y); g.lineTo(x + step * 2, y + step * 0.5); g.lineTo(x + step, y + step * 1.5);
+            g.closePath(); g.fill(); g.stroke();
+          }
+        }
+      } else if (patternId === 'marble-vein') {
+        g.strokeStyle = isLight ? 'rgba(100,116,139,0.22)' : 'rgba(255,255,255,0.12)';
+        for (let i = 0; i < 14; i++) {
+          g.lineWidth = 1.2 + (i % 3) * 1.3;
+          g.beginPath();
+          let x = (i * 73) % w;
+          let y = 0;
+          g.moveTo(x, y);
+          for (let s = 1; s <= 10; s++) {
+            x += Math.sin(s * 1.1 + i * 2.3) * 46;
+            y = (s / 10) * h;
+            g.lineTo(x, y);
+          }
+          g.stroke();
+        }
+      } else if (patternId === 'wood-slats') {
+        const slats = 16;
+        const sw = w / slats;
+        for (let i = 0; i < slats; i++) {
+          const x = i * sw;
+          g.fillStyle = i % 2 === 0
+            ? (isLight ? 'rgba(180,140,100,0.22)' : 'rgba(160,112,68,0.22)')
+            : (isLight ? 'rgba(155,118,80,0.16)' : 'rgba(110,74,42,0.18)');
+          g.fillRect(x + 3, 0, sw - 6, h);
+          g.fillStyle = 'rgba(0,0,0,0.34)';
+          g.fillRect(x, 0, 3, h);
+        }
+      } else if (patternId === 'hex-tile') {
+        g.strokeStyle = theme.id === 'neon-night' || theme.id === 'cyber-lab'
+          ? 'rgba(56,189,248,0.24)'
+          : (isLight ? 'rgba(0,0,0,0.11)' : 'rgba(255,255,255,0.10)');
+        g.lineWidth = 2.2;
+        const r = 34;
+        const dx = r * 1.5;
+        const dy = r * Math.sqrt(3);
+        for (let row = -1; row < h / dy + 2; row++) {
+          for (let col = -1; col < w / dx + 2; col++) {
+            const cx = col * dx;
+            const cy = row * dy + (col % 2 ? dy / 2 : 0);
+            g.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3;
+              const px = cx + Math.cos(a) * r;
+              const py = cy + Math.sin(a) * r;
+              if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath();
+            if ((row + col) % 3 === 0) {
+              g.fillStyle = isLight ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.035)';
+              g.fill();
+            }
+            g.stroke();
+          }
+        }
+      } else {
+        // Classic brick fallback tinted to theme
+        const brickW = 128, brickH = 56;
+        for (let r = 0; r < h / brickH + 1; r++) {
+          const off = (r % 2) * (brickW / 2);
+          for (let c = -1; c < w / brickW + 1; c++) {
+            g.fillStyle = (r + c) % 2 === 0
+              ? (isLight ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.045)')
+              : (isLight ? 'rgba(0,0,0,0.03)' : 'rgba(0,0,0,0.15)');
+            g.fillRect(c * brickW + off + 3, r * brickH + 3, brickW - 6, brickH - 6);
+          }
+        }
+      }
+    }, true);
+  }
+
+  function addStudioDecor(scene, decorId, theme, boardH) {
+    if (!decorId || decorId === 'none') return;
+    const yBase = -(boardH || 0.22);
+    const group = new THREE.Group();
+
+    if (decorId === 'minimal-herb') {
+      // Ceramic planter + lush green herb leaves on back-left & small porcelain bowl on back-right
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.36, 0.68, 20),
+        new THREE.MeshStandardMaterial({ color: 0xe7e0d6, roughness: 0.55, metalness: 0.04 })
+      );
+      pot.position.set(-2.95, yBase + 0.34, -2.55);
+      pot.castShadow = true;
+      group.add(pot);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d7a3e, roughness: 0.48, metalness: 0.02 });
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), leafMat);
+        leaf.scale.set(0.75, 1.35, 0.45);
+        leaf.position.set(-2.95 + Math.cos(a) * 0.22, yBase + 0.82 + (i % 2) * 0.12, -2.55 + Math.sin(a) * 0.22);
+        leaf.rotation.set(Math.sin(a) * 0.45, a, Math.cos(a) * 0.35);
+        group.add(leaf);
+      }
+
+      const ramekin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.38, 0.32, 20),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.05 })
+      );
+      ramekin.position.set(2.85, yBase + 0.16, -2.45);
+      ramekin.castShadow = true;
+      group.add(ramekin);
+    } else if (decorId === 'chef-tools') {
+      // Walnut salt & pepper mills back-left + folded linen napkin back-right
+      const millMatA = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.52, metalness: 0.08 });
+      const millMatB = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.45, metalness: 0.18 });
+      const m1 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.25, 1.15, 18), millMatA);
+      m1.position.set(-3.05, yBase + 0.575, -2.5);
+      m1.castShadow = true;
+      group.add(m1);
+      const m2 = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.96, 18), millMatB);
+      m2.position.set(-2.45, yBase + 0.48, -2.75);
+      m2.castShadow = true;
+      group.add(m2);
+      const cloth = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.07, 1.1),
+        new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.92, metalness: 0.0 })
+      );
+      cloth.position.set(2.9, yBase + 0.035, -2.45);
+      cloth.rotation.y = 0.22;
+      group.add(cloth);
+    } else if (decorId === 'warm-candle') {
+      // Amber glass candle with warm glow back-right + wooden spice bowl back-left
+      const jar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.30, 0.58, 20),
+        new THREE.MeshPhysicalMaterial({ color: 0xd97706, roughness: 0.18, transmission: 0.45, thickness: 0.3 })
+      );
+      jar.position.set(2.75, yBase + 0.29, -2.45);
+      group.add(jar);
+      const flame = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 })
+      );
+      flame.scale.set(0.7, 1.6, 0.7);
+      flame.position.set(2.75, yBase + 0.66, -2.45);
+      group.add(flame);
+      const cLight = new THREE.PointLight(0xffa94d, 1.4, 7.5);
+      cLight.position.set(2.75, yBase + 0.85, -2.35);
+      group.add(cLight);
+
+      const bowl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.52, 20, 14, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.58, side: THREE.DoubleSide })
+      );
+      bowl.position.set(-2.9, yBase + 0.52, -2.55);
+      group.add(bowl);
+    } else if (decorId === 'neon-accent') {
+      // Sleek glowing LED accent bar along the back wall + frosted glass cylinder
+      const accentHex = theme.rimCol || 0x22d3ee;
+      const ledBar = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.09, 0.09),
+        new THREE.MeshBasicMaterial({ color: accentHex })
+      );
+      ledBar.position.set(0, yBase + 0.28, -4.6);
+      group.add(ledBar);
+      const ledLight = new THREE.PointLight(accentHex, 1.6, 10);
+      ledLight.position.set(0, yBase + 0.85, -3.8);
+      group.add(ledLight);
+
+      const prism = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42, 0),
+        new THREE.MeshPhysicalMaterial({ color: accentHex, roughness: 0.12, metalness: 0.25, clearcoat: 1.0 })
+      );
+      prism.position.set(-2.95, yBase + 0.45, -2.55);
+      group.add(prism);
+    }
+
+    scene.add(group);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════
-  // STUDIO ENVIRONMENT (6 Themes) + SLEEK RAZOR-THIN 3D KNIVES (5 Styles)
+  // STUDIO ENVIRONMENT (10 Themes · 5 Wall Patterns · 4 Decor Sets · 4 Light Moods)
   // ═══════════════════════════════════════════════════════════════════════
   function buildStudioEnvironment(scene, opts = {}) {
     const gl = getSharedRenderer();
     if (gl.envMap) scene.environment = gl.envMap;
     const theme = STUDIO_THEMES.find((t) => t.id === opts.theme) || STUDIO_THEMES[0];
+    const lightMood = opts.lightMood || 'studio';
 
     if (opts.voidGradient) {
       scene.background = getVoidBackdropTexture(opts.voidGradient[0], opts.voidGradient[1]);
@@ -1792,10 +1991,27 @@
       scene.fog = new THREE.Fog(bgHex, 18, 42);
     }
 
-    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x20262b, theme.id === 'white-marble' || theme.id === 'pastel-candy' ? 0.78 : 0.52);
+    const isLightTheme = theme.id === 'white-marble' || theme.id === 'pastel-candy';
+    let keyCol = theme.keyCol || 0xfff7ec;
+    let keyInt = 1.85;
+    let rimCol = theme.rimCol || 0xbcd6ff;
+    let rimInt = theme.id === 'neon-night' || theme.id === 'cyber-lab' ? 0.98 : 0.48;
+    let fillCol = 0xdbeafe;
+    let fillInt = 0.42;
+    let hemiInt = isLightTheme ? 0.78 : 0.52;
+
+    if (lightMood === 'golden-hour') {
+      keyCol = 0xffcf87; keyInt = 2.05; rimCol = 0xff7b54; rimInt = 0.72; fillCol = 0xfef3c7; fillInt = 0.36;
+    } else if (lightMood === 'cool-crisp') {
+      keyCol = 0xe6f4ff; keyInt = 1.92; rimCol = 0x38bdf8; rimInt = 0.75; fillCol = 0xcffafe; fillInt = 0.48;
+    } else if (lightMood === 'dramatic-rim') {
+      keyCol = 0xfff1dc; keyInt = 1.65; rimCol = theme.rimCol || 0xf59e0b; rimInt = 1.35; fillInt = 0.22; hemiInt = 0.32;
+    }
+
+    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x20262b, hemiInt);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(theme.keyCol || 0xfff7ec, 1.85);
+    const key = new THREE.DirectionalLight(keyCol, keyInt);
     key.position.set(opts.keyPos ? opts.keyPos[0] : -3.8, opts.keyPos ? opts.keyPos[1] : 9.8, opts.keyPos ? opts.keyPos[2] : 6.4);
     key.castShadow = true;
     key.shadow.mapSize.width = 2048;
@@ -1811,11 +2027,11 @@
     key.shadow.normalBias = 0.02;
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.42);
+    const fill = new THREE.DirectionalLight(fillCol, fillInt);
     fill.position.set(6.5, 5.2, 4.0);
     scene.add(fill);
 
-    const rim = new THREE.DirectionalLight(theme.rimCol || 0xbcd6ff, theme.id === 'neon-night' ? 0.95 : 0.48);
+    const rim = new THREE.DirectionalLight(rimCol, rimInt);
     rim.position.set(-5.0, 4.5, -6.0);
     scene.add(rim);
 
@@ -1834,17 +2050,28 @@
     scene.add(counter);
 
     if (opts.withWall !== false) {
-      const wallTex = getTileWallTexture();
+      const pat = (opts.pattern && opts.pattern !== 'auto') ? opts.pattern : (theme.wall || 'brick');
+      const wallTex = pat === 'brick' && !isLightTheme && theme.id === 'rustic-kitchen'
+        ? getTileWallTexture()
+        : getWallPatternTexture(pat, theme);
       wallTex.repeat.set(3.2, 2.2);
-      const isLightWall = theme.id === 'white-marble' || theme.id === 'pastel-candy';
       const wall = new THREE.Mesh(
         new THREE.PlaneGeometry(26, 18),
-        isLightWall
-          ? new THREE.MeshStandardMaterial({ color: theme.bg, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.12 })
-          : new THREE.MeshStandardMaterial({ map: wallTex, color: theme.id === 'neon-night' ? 0x6d5cae : 0xffffff, roughness: 0.82, metalness: 0.03, envMapIntensity: 0.12 })
+        new THREE.MeshStandardMaterial({
+          map: wallTex,
+          color: theme.id === 'neon-night' ? 0x7c68c4 : 0xffffff,
+          roughness: 0.84,
+          metalness: 0.03,
+          envMapIntensity: 0.12,
+        })
       );
       wall.position.set(0, 6.2, -5.8);
       scene.add(wall);
+    }
+
+    // Background Table Decor / Props (zero obstruction to cutting board!)
+    if (!opts.voidGradient && opts.decor && opts.decor !== 'none') {
+      addStudioDecor(scene, opts.decor, theme, opts.boardH || 0.22);
     }
 
     // Beveled Rounded Cutting Board tinted cleanly to theme

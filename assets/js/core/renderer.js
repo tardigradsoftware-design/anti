@@ -30,14 +30,31 @@
       name: 'Pastel',
       colors: ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#bdb2ff'],
     },
+    cyberpunk: {
+      name: 'Siber Neon',
+      colors: ['#ff007f', '#00f0ff', '#a855f7', '#facc15', '#22c55e', '#fb7185'],
+    },
+    candyPop: {
+      name: 'Şekerleme',
+      colors: ['#ff6b9d', '#ff9e64', '#ffe066', '#6ee7b7', '#60a5fa', '#c084fc'],
+    },
+    royalGold: {
+      name: 'Kraliyet Altın',
+      colors: ['#fbbf24', '#f59e0b', '#e2e8f0', '#38bdf8', '#fb7185', '#a78bfa'],
+    },
   };
 
   const BACKGROUNDS = {
-    obsidian: { name: 'Obsidyen Stüdyo', top: '#090b10', mid: '#141923', bot: '#07080c', glow: 'rgba(180, 145, 110, 0.11)' },
-    midnight: { name: 'Gece Yarısı', top: '#050817', mid: '#0d1838', bot: '#040611', glow: 'rgba(56, 130, 246, 0.15)' },
-    graphite: { name: 'Grafit Atölye', top: '#0e1015', mid: '#1b202b', bot: '#090b0f', glow: 'rgba(148, 163, 184, 0.11)' },
-    quarry:   { name: 'Maden Ocağı', top: '#120e0b', mid: '#241b15', bot: '#0b0806', glow: 'rgba(217, 119, 6, 0.13)' },
-    emerald:  { name: 'Zümrüt Koyu', top: '#06120e', mid: '#0f281f', bot: '#040b08', glow: 'rgba(16, 185, 129, 0.13)' },
+    obsidian:     { name: 'Obsidyen Stüdyo',  top: '#090b10', mid: '#141923', bot: '#07080c', glow: 'rgba(180, 145, 110, 0.12)', pat: 'grid' },
+    midnight:     { name: 'Gece Yarısı',      top: '#050817', mid: '#0d1838', bot: '#040611', glow: 'rgba(56, 130, 246, 0.16)',  pat: 'radial-rings' },
+    graphite:     { name: 'Grafit Atölye',    top: '#0e1015', mid: '#1b202b', bot: '#090b0f', glow: 'rgba(148, 163, 184, 0.12)', pat: 'diagonal' },
+    quarry:       { name: 'Maden Ocağı',      top: '#120e0b', mid: '#241b15', bot: '#0b0806', glow: 'rgba(217, 119, 6, 0.15)',   pat: 'hex' },
+    emerald:      { name: 'Zümrüt Koyu',      top: '#06120e', mid: '#0f281f', bot: '#040b08', glow: 'rgba(16, 185, 129, 0.15)',  pat: 'hex' },
+    crimsonForge: { name: 'Kızıl Demirhane',  top: '#16070a', mid: '#2b0f16', bot: '#0c0406', glow: 'rgba(244, 63, 94, 0.16)',   pat: 'diagonal' },
+    cyberViolet:  { name: 'Siber Mor',        top: '#0c0618', mid: '#1d0f3a', bot: '#070410', glow: 'rgba(168, 85, 247, 0.18)',  pat: 'grid' },
+    arcticLab:    { name: 'Buz Laboratuvarı', top: '#06131c', mid: '#0f2838', bot: '#040c12', glow: 'rgba(34, 211, 238, 0.16)',  pat: 'radial-rings' },
+    sunsetGold:   { name: 'Gün Batımı Altın', top: '#180f08', mid: '#2d1c10', bot: '#0d0804', glow: 'rgba(245, 158, 11, 0.16)',  pat: 'bokeh-sparks' },
+    forestMoss:   { name: 'Orman Yosunu',     top: '#091208', mid: '#162814', bot: '#050a05', glow: 'rgba(74, 222, 128, 0.14)',  pat: 'bokeh-sparks' },
   };
 
   // Original Machine Metal & Accent Finishes (Unique Signature Identity — Anti-Copyright)
@@ -46,7 +63,7 @@
       name: 'Titanyum & Bakır',
       steel: ['#2a303b', '#8d98ab', '#cfd8e6', '#566073', '#1d222b'],
       ring: ['#2c3340', '#8f9bb0', '#485163', '#98a5ba', '#1d222b'],
-      accent: '#e87a30',       // warm machined copper-orange
+      accent: '#e87a30',
       accentBright: '#ffb36b',
       stripeA: '#e87a30',
       stripeB: '#161920',
@@ -56,7 +73,7 @@
       name: 'Karbon & Altın',
       steel: ['#1e222a', '#555d6e', '#8892a6', '#39404f', '#14171d'],
       ring: ['#1e222b', '#5e677a', '#2e3442', '#6a748a', '#14171d'],
-      accent: '#eab308',       // 24k brushed gold
+      accent: '#eab308',
       accentBright: '#fde047',
       stripeA: '#eab308',
       stripeB: '#12141a',
@@ -66,7 +83,7 @@
       name: 'Krom & Buz',
       steel: ['#3e4756', '#c2cde0', '#f1f5fc', '#78859c', '#2b323d'],
       ring: ['#3c4657', '#c5d1e4', '#6b778c', '#d5e0f2', '#282f3b'],
-      accent: '#22d3ee',       // precision arctic cyan
+      accent: '#22d3ee',
       accentBright: '#a5f3fc',
       stripeA: '#22d3ee',
       stripeB: '#131924',
@@ -81,6 +98,26 @@
       stripeA: '#f5b800',
       stripeB: '#16191f',
       chamberTint: 'rgba(245, 184, 0, 0.05)',
+    },
+    roseGold: {
+      name: 'Pembe Altın',
+      steel: ['#3b2a32', '#b88b96', '#f2d4dc', '#7a525e', '#24181e'],
+      ring: ['#3d2b33', '#c2939f', '#6b4752', '#e0b7c2', '#21151b'],
+      accent: '#fb7185',
+      accentBright: '#fda4af',
+      stripeA: '#fb7185',
+      stripeB: '#1a1216',
+      chamberTint: 'rgba(251, 113, 133, 0.06)',
+    },
+    emeraldSteel: {
+      name: 'Zümrüt Çelik',
+      steel: ['#1e322c', '#66998a', '#b6e2d3', '#3b6156', '#13211d'],
+      ring: ['#1e332d', '#6ca393', '#375c51', '#a5d8c8', '#121f1b'],
+      accent: '#10b981',
+      accentBright: '#6ee7b7',
+      stripeA: '#10b981',
+      stripeB: '#0f1c18',
+      chamberTint: 'rgba(16, 185, 129, 0.06)',
     },
   };
 
@@ -633,7 +670,76 @@
     },
   };
 
-  function drawBackground(ctx, bgId, W, H, CX, CY, R) {
+  const bgPatternCache = new Map();
+  function getBgPatternCanvas(pat, W, H, glow) {
+    const key = `${pat}_${W}_${H}`;
+    if (bgPatternCache.has(key)) return bgPatternCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(255,255,255,0.045)';
+    g.lineWidth = 1.5;
+
+    if (pat === 'grid') {
+      const step = 64;
+      for (let x = 0; x <= W; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+      for (let y = 0; y <= H; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      g.fillStyle = 'rgba(255,255,255,0.07)';
+      for (let x = 0; x <= W; x += step * 2) {
+        for (let y = 0; y <= H; y += step * 2) {
+          g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI * 2); g.fill();
+        }
+      }
+    } else if (pat === 'diagonal') {
+      const step = 54;
+      g.strokeStyle = 'rgba(255,255,255,0.038)';
+      for (let i = -H; i < W + H; i += step) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H * 0.6, H); g.stroke();
+      }
+    } else if (pat === 'hex') {
+      const r = 46;
+      const dx = r * 1.5;
+      const dy = r * Math.sqrt(3);
+      for (let row = -1; row < H / dy + 2; row++) {
+        for (let col = -1; col < W / dx + 2; col++) {
+          const cx = col * dx;
+          const cy = row * dy + (col % 2 ? dy / 2 : 0);
+          g.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3;
+            const px = cx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+          }
+          g.closePath();
+          g.stroke();
+        }
+      }
+    } else if (pat === 'radial-rings') {
+      g.strokeStyle = 'rgba(255,255,255,0.045)';
+      for (let r = 120; r < Math.max(W, H); r += 95) {
+        g.beginPath();
+        g.arc(W / 2, H / 2, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+    } else if (pat === 'bokeh-sparks') {
+      for (let i = 0; i < 42; i++) {
+        const bx = ((i * 211 + 73) % W);
+        const by = ((i * 389 + 131) % H);
+        const br = 18 + (i % 5) * 16;
+        const rg = g.createRadialGradient(bx, by, 1, bx, by, br);
+        rg.addColorStop(0, 'rgba(255,255,255,0.08)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
+      }
+    }
+    bgPatternCache.set(key, c);
+    return c;
+  }
+
+  function drawBackground(ctx, bgId, W, H, CX, CY, R, patternId) {
     const bg = BACKGROUNDS[bgId] || BACKGROUNDS.obsidian;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, bg.top);
@@ -641,6 +747,11 @@
     g.addColorStop(1, bg.bot);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+
+    const pat = (!patternId || patternId === 'auto') ? (bg.pat || 'clean') : patternId;
+    if (pat !== 'clean') {
+      ctx.drawImage(getBgPatternCanvas(pat, W, H, bg.glow), 0, 0);
+    }
 
     const rg = ctx.createRadialGradient(CX, CY, R * 0.15, CX, CY, R * 1.48);
     rg.addColorStop(0, bg.glow);
@@ -826,7 +937,7 @@
     const rotateSprite = ballStyle === 'diamond' || ballStyle === 'stone';
 
     ctx.save();
-    drawBackground(ctx, config.background || 'obsidian', W, H, CX, CY, R);
+    drawBackground(ctx, config.background || 'obsidian', W, H, CX, CY, R, config.bgPattern || 'auto');
 
     if (world.shakeMag > 0.2) {
       ctx.translate(Math.sin(world.time * 97.3) * world.shakeMag, Math.cos(world.time * 113.7) * world.shakeMag);

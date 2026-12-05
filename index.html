@@ -41,6 +41,10 @@
     </div>
 
     <div class="topbar-right">
+      <button id="btn-live-stream" class="btn btn-live" type="button" title="Arka arkaya karışık 24/7 ASMR Canlı Yayın Modu">
+        <span class="live-dot"></span>
+        <span>Canlı Yayın</span>
+      </button>
       <button id="btn-pwa-install" class="btn" type="button" style="display:none;">
         <span>Yükle</span>
       </button>
@@ -50,12 +54,15 @@
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
         </svg>
-        <span>MP4 İndir</span>
+        <span>MP4</span>
       </button>
     </div>
   </header>
 
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <!-- OBS / Fullscreen Clean Stream Exit Pill -->
+  <button id="btn-exit-clean" class="exit-clean-btn" type="button" title="Temiz Ekran Modundan Çık (ESC / F)">✕ Stüdyoya Dön</button>
 
   <!-- Main Workspace -->
   <main class="workspace">
@@ -73,6 +80,23 @@
 
     <!-- Center 9:16 Live Stage -->
     <section class="stage-col">
+      <!-- Live Stream Bar (Visible only when Live Shuffle Mode is ON) -->
+      <div id="live-bar" class="live-bar" style="display:none;">
+        <div class="live-bar-left">
+          <span class="live-pill"><span class="live-dot"></span> CANLI KARIŞIK</span>
+          <select id="sel-live-pool" class="select-compact" aria-label="Canlı Yayın Havuzu">
+            <option value="all">Tümü Karışık (28 Oyun)</option>
+            <option value="3d">Sadece 3D Kesim</option>
+            <option value="physics">Sadece Fizik &amp; Taş</option>
+          </select>
+        </div>
+        <div class="live-bar-right">
+          <button id="btn-live-next" class="btn btn-sm" type="button">⏭ Sıradaki</button>
+          <button id="btn-clean-mode" class="btn btn-sm" type="button" title="OBS / YouTube Live için arayüzü gizle">📺 Temiz Ekran</button>
+          <button id="btn-live-stop" class="btn btn-sm btn-danger" type="button">⏹ Bitir</button>
+        </div>
+      </div>
+
       <div id="quick-strip" class="quick-strip" aria-label="Kategori Oyunları"></div>
 
       <div class="canvas-shell">
@@ -97,55 +121,48 @@
       <div class="stage-bar">
         <div class="stage-actions">
           <button id="btn-play-pause" class="btn btn-primary" type="button">▶ Başlat</button>
-          <button id="btn-replay" class="btn" type="button">Sıfırla</button>
-          <button id="btn-seed" class="btn" type="button">Yeni Seed</button>
+          <button id="btn-replay" class="btn" type="button">↺ Sıfırla</button>
+          <button id="btn-randomize" class="btn btn-accent-soft" type="button" title="Tüm tema, dekor, açı, renk ve seed'i benzersiz karıştır">🎲 Varyasyon</button>
           <button id="btn-sound" class="btn" type="button">Ses: Kapalı</button>
-          <button id="btn-open-settings" class="btn mobile-only" type="button">Ayarlar</button>
+          <button id="btn-open-settings" class="btn mobile-only" type="button">⚙ Ayarlar</button>
         </div>
         <div id="live-readout" class="live-readout">0.0 sn · Hazır</div>
       </div>
     </section>
 
-    <!-- Right Settings Panel (Desktop Docked / Mobile Slide-up Sheet) -->
+    <!-- Right Settings Panel (Compact, Strictly Context-Aware per Game Type!) -->
     <aside id="settings-panel" class="settings-panel" aria-label="Stüdyo Ayarları">
       <div class="sheet-head">
-        <span class="sheet-title">Stüdyo Ayarları</span>
-        <button id="btn-close-sheet" class="btn btn-ghost btn-icon btn-close-sheet" aria-label="Kapat">✕</button>
+        <span class="sheet-title">Ayarlar</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-randomize-panel" class="btn btn-sm btn-accent-soft" type="button">🎲 Karıştır</button>
+          <button id="btn-close-sheet" class="btn btn-ghost btn-icon btn-close-sheet" aria-label="Kapat">✕</button>
+        </div>
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="tab-physics" type="button">Oyun &amp; Fizik</button>
+        <button class="tab-btn active" data-tab="tab-physics" type="button">Oyun</button>
         <button class="tab-btn" data-tab="tab-look" type="button">Görünüm</button>
         <button class="tab-btn" data-tab="tab-text" type="button">Yazı &amp; Ses</button>
       </div>
 
       <div class="settings-body">
-        <!-- TAB 1: GAME & PHYSICS -->
+        <!-- TAB 1: GAME & PHYSICS (Strictly Contextual) -->
         <div id="tab-physics" class="tab-pane active">
           <div class="machine-card-info">
             <h3 id="info-name">3D Küp Doğrama</h3>
             <p id="info-desc"></p>
           </div>
 
-          <!-- Contextual Pickers for 3D Slicing Studio (20 Shared Models · 6 Themes · 5 Knives · 4 Durations) -->
+          <!-- 3D Object Picker (Only for 3D Slicing games) -->
           <label id="wrap-object-3d" class="field" style="display:none;">
-            <span class="field-head"><span>3D Nesne (20 Ortak Model)</span></span>
+            <span class="field-head"><span>3D Nesne (20 Model)</span></span>
             <select id="sel-object-3d" class="select-input"></select>
           </label>
 
-          <div id="wrap-studio-3d-opts" style="display:none; flex-direction:column; gap:10px;">
+          <!-- 3D Slicing Gameplay Options (Only for cube-slicer-3d) -->
+          <div id="wrap-studio-3d-opts" class="compact-group" style="display:none;">
             <div class="field-row">
-              <label class="field">
-                <span class="field-head"><span>Stüdyo Teması</span></span>
-                <select id="sel-studio-theme" class="select-input">
-                  <option value="rustic-kitchen">Rustik Mutfak (Referans)</option>
-                  <option value="white-marble">Beyaz Mermer</option>
-                  <option value="chef-noir">Chef Noir (Siyah)</option>
-                  <option value="pastel-candy">Pastel Şeker</option>
-                  <option value="hinoki-zen">Hinoki Zen</option>
-                  <option value="neon-night">Neon Gece</option>
-                </select>
-              </label>
               <label class="field">
                 <span class="field-head"><span>Bıçak Stili</span></span>
                 <select id="sel-knife-style" class="select-input">
@@ -156,139 +173,228 @@
                   <option value="ceramic">Mat Seramik</option>
                 </select>
               </label>
-            </div>
-            <div class="field-row">
               <label class="field">
                 <span class="field-head"><span>Materyal Hissiyatı</span></span>
                 <select id="sel-material-style" class="select-input">
-                  <option value="realistic" selected>Gerçekçi Islak (3D Hacimsel)</option>
-                  <option value="jelly">Jelibon / Yumuşak (Esneme + Titreme)</option>
-                  <option value="glass">Cam Meyve (Kristal Şeffaf)</option>
-                </select>
-              </label>
-              <label class="field">
-                <span class="field-head"><span>Tur Programı</span></span>
-                <select id="sel-cut-duration" class="select-input">
-                  <option value="30s">30 sn (10/100/1K)</option>
-                  <option value="40s" selected>40 sn (10/50/250/1K)</option>
-                  <option value="60s">60 sn (5 Tur)</option>
-                  <option value="80s">80 sn (6 Tur Tam)</option>
+                  <option value="realistic" selected>Gerçekçi Islak</option>
+                  <option value="jelly">Jelibon / Yumuşak</option>
+                  <option value="glass">Cam Meyve</option>
                 </select>
               </label>
             </div>
+            <label class="field">
+              <span class="field-head"><span>Tur Programı</span></span>
+              <select id="sel-cut-duration" class="select-input">
+                <option value="30s">30 sn (10 / 100 / 1.000)</option>
+                <option value="40s" selected>40 sn (10 / 50 / 250 / 1.000)</option>
+                <option value="60s">60 sn (5 Tur)</option>
+                <option value="80s">80 sn (6 Tur Tam)</option>
+              </select>
+            </label>
           </div>
 
-          <!-- Contextual Picker for Pixel Guess Game -->
+          <!-- Pixel Subject Picker (Only for Pixel Guess) -->
           <label id="wrap-pixel-subject" class="field" style="display:none;">
             <span class="field-head"><span>Gizli Piksel Nesnesi</span></span>
             <select id="sel-pixel-subject" class="select-input"></select>
           </label>
 
-          <!-- Contextual Toggle for 8 Cups 1 Die -->
+          <!-- Cup Shuffle Reveal Toggle (Only for 8 Cups 1 Die) -->
           <label id="wrap-cup-reveal" class="check-row" style="display:none;">
             <span>Video sonunda cevabı göster</span>
             <input id="chk-cup-reveal" type="checkbox" />
           </label>
 
-          <div class="field-row">
-            <label class="field">
-              <span class="field-head"><span>Top stili</span></span>
-              <select id="sel-preset" class="select-input">
-                <option value="heap">Yığın (Yerçekimi)</option>
-                <option value="float">Süzülme</option>
-                <option value="cruise">Seyir (Yeni Stil)</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-head"><span>Her ezilmede</span></span>
-              <select id="sel-split" class="select-input">
-                <option value="2">2 top</option>
-                <option value="3">3 top</option>
-                <option value="4">4 top</option>
-              </select>
-            </label>
-          </div>
-
+          <!-- Universal Speed / Tempo Slider -->
           <div class="field">
             <div class="field-head"><span>Hız / Tempo</span><span id="val-pace" class="field-val">1.00x</span></div>
             <input id="rng-pace" type="range" min="0.40" max="2.00" step="0.05" value="1.00" />
           </div>
 
-          <div class="field">
-            <div class="field-head"><span>Top boyutu</span><span id="val-size" class="field-val">26px</span></div>
-            <input id="rng-size" type="range" min="8" max="20" step="1" value="13" />
-          </div>
-
-          <div class="field">
-            <div class="field-head"><span>Yerçekimi</span><span id="val-gravity" class="field-val">1250</span></div>
-            <input id="rng-gravity" type="range" min="0" max="2500" step="50" value="1250" />
-          </div>
-
-          <div class="field">
-            <div class="field-head"><span>Sekme</span><span id="val-bounce" class="field-val">0.45</span></div>
-            <input id="rng-bounce" type="range" min="0" max="0.95" step="0.05" value="0.45" />
-          </div>
-
-          <div class="field">
-            <div class="field-head"><span>Hızlanma</span><span id="val-speedup" class="field-val">2.0%</span></div>
-            <input id="rng-speedup" type="range" min="0" max="6.0" step="0.5" value="2.0" />
-          </div>
-
-          <div class="field">
-            <div class="field-head"><span>Bölünme bekleme</span><span id="val-cooldown" class="field-val">1.00x</span></div>
-            <input id="rng-cooldown" type="range" min="0.40" max="2.50" step="0.10" value="1.00" />
+          <!-- Classic 2D Physics Ball Controls (HIDDEN on 3D & custom games!) -->
+          <div id="wrap-physics-2d" class="compact-group">
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Top Stili</span></span>
+                <select id="sel-preset" class="select-input">
+                  <option value="heap">Yığın (Yerçekimi)</option>
+                  <option value="float">Süzülme</option>
+                  <option value="cruise">Seyir (Yeni)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Bölünme</span></span>
+                <select id="sel-split" class="select-input">
+                  <option value="2">2 top</option>
+                  <option value="3">3 top</option>
+                  <option value="4">4 top</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="field-head"><span>Boyut</span><span id="val-size" class="field-val">26px</span></div>
+                <input id="rng-size" type="range" min="8" max="20" step="1" value="13" />
+              </div>
+              <div class="field">
+                <div class="field-head"><span>Sekme</span><span id="val-bounce" class="field-val">0.45</span></div>
+                <input id="rng-bounce" type="range" min="0" max="0.95" step="0.05" value="0.45" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="field-head"><span>Yerçekimi</span><span id="val-gravity" class="field-val">1250</span></div>
+                <input id="rng-gravity" type="range" min="0" max="2500" step="50" value="1250" />
+              </div>
+              <div class="field">
+                <div class="field-head"><span>Hızlanma</span><span id="val-speedup" class="field-val">2.0%</span></div>
+                <input id="rng-speedup" type="range" min="0" max="6.0" step="0.5" value="2.0" />
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Bölünme Bekleme</span><span id="val-cooldown" class="field-val">1.00x</span></div>
+              <input id="rng-cooldown" type="range" min="0.40" max="2.50" step="0.10" value="1.00" />
+            </div>
           </div>
         </div>
 
-        <!-- TAB 2: APPEARANCE -->
+        <!-- TAB 2: APPEARANCE (Strictly Split: 3D Studio Look vs 2D Studio Look) -->
         <div id="tab-look" class="tab-pane">
-          <div class="field">
-            <div class="field-head"><span>Malzeme / Top dokusu</span></div>
-            <div id="ball-style-group" class="seg-group">
-              <button class="seg-btn active" data-style="crystal" type="button">Kristal</button>
-              <button class="seg-btn" data-style="stone" type="button">Doğal Taş</button>
-              <button class="seg-btn" data-style="diamond" type="button">Mücevher</button>
-              <button class="seg-btn" data-style="chrome" type="button">Krom</button>
-              <button class="seg-btn" data-style="glossy" type="button">Seramik</button>
-              <button class="seg-btn" data-style="neon" type="button">Neon</button>
+          <!-- 3D Studio Appearance (Only visible on 3D Studio games!) -->
+          <div id="wrap-look-3d" class="compact-group" style="display:none;">
+            <label class="field">
+              <span class="field-head"><span>3D Stüdyo Teması (10 Tema)</span></span>
+              <select id="sel-studio-theme" class="select-input">
+                <option value="rustic-kitchen">Rustik Mutfak (Referans)</option>
+                <option value="white-marble">Beyaz Mermer</option>
+                <option value="chef-noir">Chef Noir (Siyah Granit)</option>
+                <option value="pastel-candy">Pastel Şeker</option>
+                <option value="hinoki-zen">Hinoki Zen (Japon)</option>
+                <option value="neon-night">Neon Gece</option>
+                <option value="terracotta-med">Akdeniz Terrakota</option>
+                <option value="emerald-bistro">Zümrüt Bistro</option>
+                <option value="sunset-loft">Gün Batımı Loft</option>
+                <option value="cyber-lab">Fütüristik Laboratuvar</option>
+              </select>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Duvar Deseni</span></span>
+                <select id="sel-studio-pattern" class="select-input">
+                  <option value="auto">Otomatik (Temaya Göre)</option>
+                  <option value="brick">Rustik Tuğla</option>
+                  <option value="herringbone">Balıksırtı Seramik</option>
+                  <option value="marble-vein">Mermer Damar</option>
+                  <option value="wood-slats">Ahşap Çıta</option>
+                  <option value="hex-tile">Altıgen Fayans</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Masa Dekoru</span></span>
+                <select id="sel-studio-decor" class="select-input">
+                  <option value="auto">Otomatik (Her Video Farklı)</option>
+                  <option value="minimal-herb">Saksı &amp; Kase</option>
+                  <option value="chef-tools">Baharatlık &amp; Peçete</option>
+                  <option value="warm-candle">Sıcak Mum &amp; Kase</option>
+                  <option value="neon-accent">Neon LED &amp; Prizma</option>
+                  <option value="none">Sade (Dekorsuz)</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Kamera Açısı</span></span>
+                <select id="sel-camera-angle" class="select-input">
+                  <option value="auto">Otomatik (Turda Değişir)</option>
+                  <option value="left">Sol 3/4 Stüdyo</option>
+                  <option value="right">Sağ 3/4 Stüdyo</option>
+                  <option value="high">Üst Makro Açı</option>
+                  <option value="low">Alçak Yakın Çekim</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Işık Modu</span></span>
+                <select id="sel-light-mood" class="select-input">
+                  <option value="studio">Stüdyo Doğal</option>
+                  <option value="golden-hour">Altın Saat (Sıcak)</option>
+                  <option value="cool-crisp">Soğuk Keskin</option>
+                  <option value="dramatic-rim">Dramatik Kontrast</option>
+                </select>
+              </label>
             </div>
           </div>
 
-          <label class="field">
-            <span class="field-head"><span>Makine metal teması (Özgün stil)</span></span>
-            <select id="sel-theme" class="select-input">
-              <option value="titanium">Titanyum &amp; Bakır (Özgün)</option>
-              <option value="carbon">Karbon &amp; Altın</option>
-              <option value="ice">Krom &amp; Buz Mavisi</option>
-              <option value="industrial">Endüstriyel Sarı</option>
-            </select>
-          </label>
+          <!-- 2D Appearance (Only visible on 2D Physics & 2D Viral games!) -->
+          <div id="wrap-look-2d" class="compact-group">
+            <div id="wrap-ball-style" class="field">
+              <div class="field-head"><span>Malzeme / Top Dokusu</span></div>
+              <div id="ball-style-group" class="seg-group">
+                <button class="seg-btn active" data-style="crystal" type="button">Kristal</button>
+                <button class="seg-btn" data-style="stone" type="button">Doğal Taş</button>
+                <button class="seg-btn" data-style="diamond" type="button">Mücevher</button>
+                <button class="seg-btn" data-style="chrome" type="button">Krom</button>
+                <button class="seg-btn" data-style="glossy" type="button">Seramik</button>
+                <button class="seg-btn" data-style="neon" type="button">Neon</button>
+              </div>
+            </div>
 
-          <div class="field">
-            <div class="field-head"><span>Renk paleti</span></div>
-            <div id="palette-grid" class="palette-grid"></div>
+            <label id="wrap-machine-theme" class="field">
+              <span class="field-head"><span>Makine Metal Teması (6 Stil)</span></span>
+              <select id="sel-theme" class="select-input">
+                <option value="titanium">Titanyum &amp; Bakır</option>
+                <option value="carbon">Karbon &amp; Altın</option>
+                <option value="ice">Krom &amp; Buz</option>
+                <option value="industrial">Endüstriyel Sarı</option>
+                <option value="roseGold">Pembe Altın</option>
+                <option value="emeraldSteel">Zümrüt Çelik</option>
+              </select>
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span class="field-head"><span>Arka Plan (10 Renk)</span></span>
+                <select id="sel-bg" class="select-input">
+                  <option value="obsidian">Obsidyen</option>
+                  <option value="quarry">Maden Ocağı</option>
+                  <option value="midnight">Gece Yarısı</option>
+                  <option value="graphite">Grafit</option>
+                  <option value="emerald">Zümrüt</option>
+                  <option value="crimsonForge">Kızıl Demirhane</option>
+                  <option value="cyberViolet">Siber Mor</option>
+                  <option value="arcticLab">Buz Lab</option>
+                  <option value="sunsetGold">Gün Batımı</option>
+                  <option value="forestMoss">Orman Yosunu</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Arka Plan Deseni</span></span>
+                <select id="sel-bg-pattern" class="select-input">
+                  <option value="auto">Otomatik</option>
+                  <option value="grid">Teknik Izgara</option>
+                  <option value="hex">Altıgen Petek</option>
+                  <option value="diagonal">Diyagonal Çizgi</option>
+                  <option value="radial-rings">Dairesel Halka</option>
+                  <option value="bokeh-sparks">Bokeh Işıklar</option>
+                  <option value="clean">Sade</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><span>Renk Paleti (10 Palet)</span></div>
+              <div id="palette-grid" class="palette-grid"></div>
+            </div>
           </div>
-
-          <label class="field">
-            <span class="field-head"><span>Stüdyo arka planı</span></span>
-            <select id="sel-bg" class="select-input">
-              <option value="obsidian">Obsidyen Stüdyo</option>
-              <option value="quarry">Maden Ocağı</option>
-              <option value="midnight">Gece Yarısı</option>
-              <option value="graphite">Grafit Atölye</option>
-              <option value="emerald">Zümrüt Koyu</option>
-            </select>
-          </label>
         </div>
 
-        <!-- TAB 3: TEXT & AUDIO -->
+        <!-- TAB 3: TEXT & AUDIO (Contextual) -->
         <div id="tab-text" class="tab-pane">
           <label class="check-row">
-            <span>Üstteki soru</span>
+            <span>Üstteki soru / başlık</span>
             <input id="chk-question" type="checkbox" checked />
           </label>
 
-          <label class="field">
+          <label id="wrap-target" class="field">
             <span class="field-head"><span>Sorudaki hedef sayı</span></span>
             <input id="inp-target" class="text-input" type="number" min="100" max="2400" step="50" value="1000" />
           </label>
@@ -308,8 +414,8 @@
             <input id="inp-channel" class="text-input" type="text" placeholder="@KANALIN" value="@TRDASMR" />
           </label>
 
-          <label class="field">
-            <span class="field-head"><span>Ses efekti paketi (Özgün ASMR)</span></span>
+          <label id="wrap-sound-pack" class="field">
+            <span class="field-head"><span>2D Ses Paketi</span></span>
             <select id="sel-sound" class="select-input">
               <option value="pop">Klasik Pop</option>
               <option value="stone">Taş Kırma (ASMR)</option>

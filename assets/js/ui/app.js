@@ -7,9 +7,14 @@
   let activeMachineId = 'cube-slicer-3d';
   let exportAbort = null;
 
+  // 24/7 Live Shuffle Stream State
+  let liveStreamActive = false;
+  let liveNextTimer = null;
+  let liveRecentIds = [];
+
   function init() {
     const canvas = $('stage-canvas');
-    engine = new window.TRD.StudioEngine(canvas, onEngineTick, onPlayStateChange);
+    engine = new window.TRD.StudioEngine(canvas, onEngineTick, onPlayStateChange, onSessionFinished);
 
     populateSharedSelectors();
     renderFolderDrawer();
@@ -17,13 +22,124 @@
     renderPalettes();
     bindControls();
 
-    // Start cleanly PAUSED at Frame 0 on flagship 3D Küp Doğrama (does NOT auto-play until user clicks Başlat!)
+    // Support URL auto-launch for automated 24/7 live streaming: ?live=1&pool=all&clean=1
+    const params = new URLSearchParams(location.search);
+    if (params.get('pool') && $('sel-live-pool')) {
+      $('sel-live-pool').value = params.get('pool');
+    }
+    if (params.get('live') === '1') {
+      engine.start();
+      startLiveStream(params.get('clean') === '1');
+      return;
+    }
+
+    // Start cleanly PAUSED at Frame 0 on flagship 3D Küp Doğrama
     selectMachine('cube-slicer-3d', false);
     engine.start();
   }
 
+  function pickRand(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function randomizeVariation(autoPlay = false) {
+    const m = engine.machineDef;
+    if (!m) return;
+    const is3D = m.category === '3d-kesim-studyo' || m.uses3DObject;
+    const patch = {};
+
+    if (is3D && window.TRD.THREE_STUDIO) {
+      const S3D = window.TRD.THREE_STUDIO;
+      if (m.uses3DObject) patch.object3d = pickRand(S3D.OBJECTS_3D).id;
+      if (m.usesStudioOptions) {
+        patch.studioTheme = pickRand(S3D.STUDIO_THEMES).id;
+        patch.studioPattern = pickRand(['brick', 'herringbone', 'marble-vein', 'wood-slats', 'hex-tile']);
+        patch.studioDecor = pickRand(['minimal-herb', 'chef-tools', 'warm-candle', 'neon-accent']);
+        patch.lightMood = pickRand(['studio', 'golden-hour', 'cool-crisp', 'dramatic-rim']);
+        patch.cameraAngle = 'auto';
+        patch.knifeStyle = pickRand(S3D.KNIFE_STYLES).id;
+        patch.materialStyle = pickRand(['realistic', 'realistic', 'jelly', 'glass']);
+      }
+    } else {
+      patch.background = pickRand(Object.keys(window.TRD.BACKGROUNDS || { obsidian: 1 }));
+      patch.bgPattern = pickRand(['grid', 'hex', 'diagonal', 'radial-rings', 'bokeh-sparks', 'clean']);
+      patch.palette = pickRand(Object.keys(window.TRD.PALETTES || { gemstone: 1 }));
+      if (!m.isCustom) {
+        patch.machineTheme = pickRand(Object.keys(window.TRD.MACHINE_THEMES || { titanium: 1 }));
+        patch.ballStyle = pickRand(['crystal', 'stone', 'diamond', 'chrome', 'glossy', 'neon']);
+        patch.soundPack = pickRand(['pop', 'stone', 'glass', 'wood', 'bubble', 'bell']);
+      } else if (m.usesPixelSubject && window.TRD.PIXEL_SUBJECTS) {
+        patch.pixelSubject = pickRand(window.TRD.PIXEL_SUBJECTS).id;
+      }
+    }
+
+    Object.assign(engine.config, patch);
+    if (patch.soundPack) window.TRD.audio.setPack(patch.soundPack);
+    engine.restart(false, !autoPlay);
+    syncUIWithConfig();
+  }
+
+  function getLivePoolMachines() {
+    const pool = $('sel-live-pool') ? $('sel-live-pool').value : 'all';
+    const all = Object.values(window.TRD.machines || {});
+    if (pool === '3d') return all.filter((m) => m.category === '3d-kesim-studyo');
+    if (pool === 'physics') return all.filter((m) => m.category !== '3d-kesim-studyo');
+    return all;
+  }
+
+  function playNextLiveSegment() {
+    if (!liveStreamActive) return;
+    if (liveNextTimer) { clearTimeout(liveNextTimer); liveNextTimer = null; }
+
+    const pool = getLivePoolMachines();
+    if (!pool.length) return;
+    let candidates = pool.filter((m) => !liveRecentIds.includes(m.id));
+    if (!candidates.length) {
+      liveRecentIds = [];
+      candidates = pool;
+    }
+    const chosen = pickRand(candidates);
+    liveRecentIds.push(chosen.id);
+    if (liveRecentIds.length > Math.min(6, Math.floor(pool.length / 2))) liveRecentIds.shift();
+
+    selectMachine(chosen.id, true, true);
+    randomizeVariation(true);
+  }
+
+  function startLiveStream(cleanMode = false) {
+    liveStreamActive = true;
+    window.TRD.audio.setMuted(false);
+    window.TRD.audio.ensureContext();
+    updateSoundButtons();
+    if ($('btn-live-stream')) $('btn-live-stream').classList.add('active');
+    if ($('live-bar')) $('live-bar').style.display = 'flex';
+    if (cleanMode) setCleanMode(true);
+    playNextLiveSegment();
+  }
+
+  function stopLiveStream() {
+    liveStreamActive = false;
+    if (liveNextTimer) { clearTimeout(liveNextTimer); liveNextTimer = null; }
+    if ($('btn-live-stream')) $('btn-live-stream').classList.remove('active');
+    if ($('live-bar')) $('live-bar').style.display = 'none';
+    setCleanMode(false);
+    engine.setPaused(true);
+  }
+
+  function setCleanMode(on) {
+    document.body.classList.toggle('clean-stream', !!on);
+  }
+
+  function onSessionFinished() {
+    if (!liveStreamActive) return;
+    if (liveNextTimer) clearTimeout(liveNextTimer);
+    liveNextTimer = setTimeout(() => {
+      playNextLiveSegment();
+    }, 1100);
+  }
+
   function populateSharedSelectors() {
-    // 1. Shared 12-Object 3D Library Dropdown (Food + Everyday Objects!)
+    // 1. Shared 20-Object 3D Library Dropdown (Food + Everyday Objects!)
     const sel3d = $('sel-object-3d');
     if (sel3d && window.TRD.THREE_STUDIO) {
       sel3d.innerHTML = '';
@@ -60,11 +176,12 @@
 
   function onEngineTick(state, seed) {
     const fmt = window.TRD.prng.formatNumberTR;
+    const prefix = liveStreamActive ? '🔴 CANLI · ' : '';
     if (state.isCustom) {
-      $('live-readout').textContent = `${state.time.toFixed(1)} sn · ${state.label} · #${seed}`;
+      $('live-readout').textContent = `${prefix}${state.time.toFixed(1)} sn · ${state.label} · #${seed}`;
     } else {
       const count = state.broken ? state.breakCount : state.balls.length;
-      $('live-readout').textContent = `${state.time.toFixed(1)} sn · ${fmt(count)} top · #${seed}`;
+      $('live-readout').textContent = `${prefix}${state.time.toFixed(1)} sn · ${fmt(count)} top · #${seed}`;
     }
   }
 
@@ -75,7 +192,7 @@
       btnPlay.textContent = paused ? '▶ Başlat' : '⏸ Durdur';
     }
     if (overlay) {
-      overlay.classList.toggle('hidden', !paused);
+      overlay.classList.toggle('hidden', !paused || liveStreamActive);
       overlay.querySelector('span').textContent = hasStarted ? 'Devam Et' : 'Başlat';
     }
   }
@@ -172,7 +289,7 @@
     });
   }
 
-  function selectMachine(machineId, unlockAudio) {
+  function selectMachine(machineId, unlockAudio, autoPlay = false) {
     const m = window.TRD.machines[machineId];
     if (!m) return;
     activeMachineId = m.id;
@@ -183,7 +300,7 @@
     }
 
     engine.config.questionText = '';
-    engine.loadMachine(m, false);
+    engine.loadMachine(m, false, autoPlay);
 
     const cat = window.TRD.CATEGORIES.find((c) => c.id === m.category);
     $('crumb-cat').textContent = cat ? cat.short : '';
@@ -191,19 +308,25 @@
     $('info-name').textContent = m.name;
     $('info-desc').textContent = m.desc;
 
-    // Show game-specific contextual pickers cleanly (zero clutter!)
+    const is3D = m.category === '3d-kesim-studyo' || !!m.uses3DObject;
+    const isClassic2D = !m.isCustom;
+
+    // TAB 1 (Oyun): Strictly show ONLY controls relevant to this game!
     $('wrap-object-3d').style.display = m.uses3DObject ? 'flex' : 'none';
     if ($('wrap-studio-3d-opts')) $('wrap-studio-3d-opts').style.display = m.usesStudioOptions ? 'flex' : 'none';
     $('wrap-pixel-subject').style.display = m.usesPixelSubject ? 'flex' : 'none';
     $('wrap-cup-reveal').style.display = m.id === 'cup-shuffle-3d' ? 'flex' : 'none';
+    if ($('wrap-physics-2d')) $('wrap-physics-2d').style.display = isClassic2D ? 'flex' : 'none';
 
-    // Hide classic 2D bouncing-ball sliders on 3D & custom viral games (keep Hız / Tempo always visible!)
-    const show2D = !m.isCustom;
-    ['sel-preset', 'sel-split', 'rng-size', 'rng-gravity', 'rng-bounce', 'rng-speedup', 'rng-cooldown'].forEach((id) => {
-      const el = $(id);
-      const wrap = el && (el.closest('.field-row') || el.closest('.field'));
-      if (wrap) wrap.style.display = show2D ? '' : 'none';
-    });
+    // TAB 2 (Görünüm): Strictly separate 3D Studio Look vs 2D Studio Look (zero ball controls on fruit games!)
+    if ($('wrap-look-3d')) $('wrap-look-3d').style.display = m.usesStudioOptions ? 'flex' : 'none';
+    if ($('wrap-look-2d')) $('wrap-look-2d').style.display = is3D ? 'none' : 'flex';
+    if ($('wrap-ball-style')) $('wrap-ball-style').style.display = isClassic2D ? 'flex' : 'none';
+    if ($('wrap-machine-theme')) $('wrap-machine-theme').style.display = isClassic2D ? 'flex' : 'none';
+
+    // TAB 3 (Yazı & Ses): Hide 2D ball target count & 2D ball sound pack on 3D / custom games!
+    if ($('wrap-target')) $('wrap-target').style.display = isClassic2D ? 'flex' : 'none';
+    if ($('wrap-sound-pack')) $('wrap-sound-pack').style.display = isClassic2D ? 'flex' : 'none';
 
     renderFolderDrawer($('drawer-search-input').value);
     renderQuickStrip();
@@ -216,6 +339,10 @@
     $('sel-split').value = String(c.splitCount || 2);
     if ($('sel-object-3d')) $('sel-object-3d').value = c.object3d || 'avocado';
     if ($('sel-studio-theme')) $('sel-studio-theme').value = c.studioTheme || 'rustic-kitchen';
+    if ($('sel-studio-pattern')) $('sel-studio-pattern').value = c.studioPattern || 'auto';
+    if ($('sel-studio-decor')) $('sel-studio-decor').value = c.studioDecor || 'auto';
+    if ($('sel-camera-angle')) $('sel-camera-angle').value = c.cameraAngle || 'auto';
+    if ($('sel-light-mood')) $('sel-light-mood').value = c.lightMood || 'studio';
     if ($('sel-knife-style')) $('sel-knife-style').value = c.knifeStyle || 'chef';
     if ($('sel-material-style')) $('sel-material-style').value = c.materialStyle || 'realistic';
     if ($('sel-cut-duration')) $('sel-cut-duration').value = c.cutDuration || '40s';
@@ -241,6 +368,7 @@
     $('val-cooldown').textContent = `${Number(c.cooldown).toFixed(2)}x`;
 
     $('sel-bg').value = c.background || 'obsidian';
+    if ($('sel-bg-pattern')) $('sel-bg-pattern').value = c.bgPattern || 'auto';
     $('sel-theme').value = c.machineTheme || 'titanium';
     $('sel-sound').value = c.soundPack || 'pop';
 
@@ -298,7 +426,7 @@
       };
     });
 
-    // Manual Play / Pause + Reset + Seed!
+    // Manual Play / Pause + Reset + Randomize Variation!
     const handlePlayToggle = () => {
       if (!window.TRD.audio.muted) window.TRD.audio.ensureContext();
       engine.togglePlay();
@@ -306,14 +434,38 @@
     $('btn-play-pause').onclick = handlePlayToggle;
     $('play-overlay-btn').onclick = handlePlayToggle;
     $('stage-canvas').onclick = handlePlayToggle;
-    $('btn-replay').onclick = () => engine.restart(true, true); // resets cleanly to Frame 0 paused
-    $('btn-seed').onclick = () => engine.restart(false, true);  // new seed at Frame 0 paused
+    $('btn-replay').onclick = () => engine.restart(true, true);
+    if ($('btn-randomize')) $('btn-randomize').onclick = () => randomizeVariation(!engine.paused);
+    if ($('btn-randomize-panel')) $('btn-randomize-panel').onclick = () => randomizeVariation(!engine.paused);
 
-    // Spacebar toggles Play/Pause when not typing in an input
+    // 24/7 Live Shuffle Stream & OBS Clean Fullscreen Controls
+    if ($('btn-live-stream')) {
+      $('btn-live-stream').onclick = () => {
+        if (liveStreamActive) stopLiveStream();
+        else startLiveStream(false);
+      };
+    }
+    if ($('btn-live-next')) $('btn-live-next').onclick = () => playNextLiveSegment();
+    if ($('btn-live-stop')) $('btn-live-stop').onclick = () => stopLiveStream();
+    if ($('btn-clean-mode')) $('btn-clean-mode').onclick = () => setCleanMode(!document.body.classList.contains('clean-stream'));
+    if ($('btn-exit-clean')) $('btn-exit-clean').onclick = () => setCleanMode(false);
+    if ($('sel-live-pool')) {
+      $('sel-live-pool').onchange = () => {
+        if (liveStreamActive) playNextLiveSegment();
+      };
+    }
+
+    // Spacebar toggles Play/Pause; F toggles Clean Stream; Escape exits Clean Stream
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'Space') {
         e.preventDefault();
         handlePlayToggle();
+      } else if (e.code === 'KeyF') {
+        e.preventDefault();
+        setCleanMode(!document.body.classList.contains('clean-stream'));
+      } else if (e.code === 'Escape' && document.body.classList.contains('clean-stream')) {
+        setCleanMode(false);
       }
     });
 
@@ -330,29 +482,33 @@
     };
     updateSoundButtons();
 
-    // Shared 3D Object, Studio Theme, Knife Style, Duration & Pixel Subject Pickers
+    // Shared 3D Object, Studio Theme, Wall Pattern, Decor, Camera Angle, Light Mood, Knife, Material, Duration & Pixel Subject Pickers
     $('sel-object-3d').onchange = (e) => {
       engine.updateConfig({ object3d: e.target.value }, true);
     };
     if ($('sel-studio-theme')) {
-      $('sel-studio-theme').onchange = (e) => {
-        engine.updateConfig({ studioTheme: e.target.value }, true);
-      };
+      $('sel-studio-theme').onchange = (e) => engine.updateConfig({ studioTheme: e.target.value }, true);
+    }
+    if ($('sel-studio-pattern')) {
+      $('sel-studio-pattern').onchange = (e) => engine.updateConfig({ studioPattern: e.target.value }, true);
+    }
+    if ($('sel-studio-decor')) {
+      $('sel-studio-decor').onchange = (e) => engine.updateConfig({ studioDecor: e.target.value }, true);
+    }
+    if ($('sel-camera-angle')) {
+      $('sel-camera-angle').onchange = (e) => engine.updateConfig({ cameraAngle: e.target.value }, false);
+    }
+    if ($('sel-light-mood')) {
+      $('sel-light-mood').onchange = (e) => engine.updateConfig({ lightMood: e.target.value }, true);
     }
     if ($('sel-knife-style')) {
-      $('sel-knife-style').onchange = (e) => {
-        engine.updateConfig({ knifeStyle: e.target.value }, true);
-      };
+      $('sel-knife-style').onchange = (e) => engine.updateConfig({ knifeStyle: e.target.value }, true);
     }
     if ($('sel-material-style')) {
-      $('sel-material-style').onchange = (e) => {
-        engine.updateConfig({ materialStyle: e.target.value }, true);
-      };
+      $('sel-material-style').onchange = (e) => engine.updateConfig({ materialStyle: e.target.value }, true);
     }
     if ($('sel-cut-duration')) {
-      $('sel-cut-duration').onchange = (e) => {
-        engine.updateConfig({ cutDuration: e.target.value }, true);
-      };
+      $('sel-cut-duration').onchange = (e) => engine.updateConfig({ cutDuration: e.target.value }, true);
     }
     $('sel-pixel-subject').onchange = (e) => {
       engine.updateConfig({ pixelSubject: e.target.value }, true);
@@ -387,8 +543,9 @@
     bindRange('rng-speedup', 'speedup', 'val-speedup', (v) => `${v.toFixed(1)}%`, false);
     bindRange('rng-cooldown', 'cooldown', 'val-cooldown', (v) => `${v.toFixed(2)}x`, false);
 
-    // Appearance
+    // 2D Appearance
     $('sel-bg').onchange = (e) => engine.updateConfig({ background: e.target.value }, false);
+    if ($('sel-bg-pattern')) $('sel-bg-pattern').onchange = (e) => engine.updateConfig({ bgPattern: e.target.value }, false);
     $('sel-theme').onchange = (e) => engine.updateConfig({ machineTheme: e.target.value }, false);
     document.querySelectorAll('#ball-style-group .seg-btn').forEach((btn) => {
       btn.onclick = () => {

@@ -895,3 +895,200 @@ input[type="range"]::-webkit-slider-thumb {
     font-size: 13px;
   }
 }
+
+/* ─── Compact Contextual Settings & Action Accents ─── */
+.compact-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-body {
+  padding: 12px 14px 20px !important;
+}
+.tab-pane.active {
+  gap: 10px !important;
+}
+.field {
+  gap: 5px !important;
+}
+.field-head {
+  font-size: 12px !important;
+}
+.select-input, .text-input {
+  height: 36px !important;
+  font-size: 12.5px !important;
+}
+.machine-card-info {
+  padding: 10px 12px !important;
+}
+.machine-card-info h3 {
+  font-size: 13.5px !important;
+  margin-bottom: 2px !important;
+}
+.machine-card-info p {
+  font-size: 11.5px !important;
+  line-height: 1.38 !important;
+}
+
+.btn-sm {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.btn-accent-soft {
+  background: var(--accent-soft);
+  border-color: rgba(245, 166, 35, 0.35);
+  color: var(--accent-hover);
+}
+.btn-accent-soft:hover {
+  background: rgba(245, 166, 35, 0.24);
+  border-color: var(--accent);
+}
+
+.btn-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #fca5a5;
+}
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+/* ─── 24/7 Live Shuffle Stream Controls & OBS Clean Fullscreen Mode ─── */
+.btn-live {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+.btn-live:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+}
+.btn-live.active {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.45);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: livePulse 1.3s ease-in-out infinite;
+}
+.btn-live.active .live-dot,
+.live-pill .live-dot {
+  background: #ffffff;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.live-bar {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.22), rgba(24, 28, 38, 0.92));
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+.live-bar-left, .live-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+.select-compact {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-1);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* OBS / YouTube Live Clean Fullscreen Mode */
+.exit-clean-btn {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 99;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(11, 13, 18, 0.68);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.22;
+  transition: opacity 0.2s;
+}
+.exit-clean-btn:hover {
+  opacity: 1;
+}
+
+body.clean-stream {
+  background: #000000;
+}
+body.clean-stream .topbar,
+body.clean-stream .cat-drawer,
+body.clean-stream .settings-panel,
+body.clean-stream .quick-strip,
+body.clean-stream .live-bar,
+body.clean-stream .stage-bar,
+body.clean-stream .play-overlay-btn,
+body.clean-stream .tap-sound-pill {
+  display: none !important;
+}
+body.clean-stream .workspace {
+  height: 100dvh;
+  grid-template-columns: 1fr !important;
+}
+body.clean-stream .stage-col {
+  padding: 0 !important;
+  background: #000000;
+}
+body.clean-stream .canvas-shell {
+  height: 100dvh;
+  padding: 0;
+}
+body.clean-stream .canvas-frame {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+}
+body.clean-stream .exit-clean-btn {
+  display: inline-flex;
+}
+
