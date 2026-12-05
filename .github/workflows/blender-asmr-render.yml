@@ -1,0 +1,84 @@
+name: Blender 4.0 Cycles ASMR Video Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      object:
+        description: "3D Nesne (CC0 Photogrammetry)"
+        required: true
+        default: "avocado"
+        type: choice
+        options:
+          - avocado
+          - onion
+          - apple
+          - kiwi
+          - lemon
+          - pomegranate
+          - croissant
+          - duck
+      style:
+        description: "Materyal Stili (Gerçekçi / Jelibon / Cam)"
+        required: true
+        default: "realistic"
+        type: choice
+        options:
+          - realistic
+          - jelly
+          - glass
+      resolution:
+        description: "Çözünürlük (9:16)"
+        required: true
+        default: "720x1280"
+        type: choice
+        options:
+          - 720x1280
+          - 1080x1920
+      samples:
+        description: "Cycles Kalite (Sample)"
+        required: true
+        default: "32"
+        type: choice
+        options:
+          - "24"
+          - "32"
+          - "48"
+      mode:
+        description: "Çıktı Tipi"
+        required: true
+        default: "stills"
+        type: choice
+        options:
+          - stills
+          - video
+
+jobs:
+  render-cycles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install Blender 4.x & dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq blender python3-numpy ffmpeg
+
+      - name: Render with Blender Cycles
+        run: |
+          mkdir -p blender_out
+          blender -b --python blender-studio/render_asmr.py -- \
+            --object "${{ github.event.inputs.object }}" \
+            --style "${{ github.event.inputs.style }}" \
+            --mode "${{ github.event.inputs.mode }}" \
+            --res "${{ github.event.inputs.resolution }}" \
+            --samples "${{ github.event.inputs.samples }}" \
+            --out blender_out
+
+      - name: Upload Rendered Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: asmr-${{ github.event.inputs.object }}-${{ github.event.inputs.style }}-${{ github.event.inputs.resolution }}
+          path: blender_out/
+          retention-days: 14
