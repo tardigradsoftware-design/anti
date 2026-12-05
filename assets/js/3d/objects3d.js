@@ -1841,7 +1841,6 @@
         new THREE.PlaneGeometry(26, 18),
         isLightWall
           ? new THREE.MeshStandardMaterial({ color: theme.bg, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.12 })
-          : new THREE.MeshStandardMaterial({ map: wallTex, color: theme.id === 'neoenvMapIntensity: 0.12 })
           : new THREE.MeshStandardMaterial({ map: wallTex, color: theme.id === 'neon-night' ? 0x6d5cae : 0xffffff, roughness: 0.82, metalness: 0.03, envMapIntensity: 0.12 })
       );
       wall.position.set(0, 6.2, -5.8);
@@ -2125,7 +2124,7 @@
             vec3 fc = mix(vec3(0.92, 0.95, 0.72), vec3(0.76, 0.88, 0.44), smoothstep(0.35, 0.74, r3));
             fc = mix(fc, vec3(0.32, 0.58, 0.14), smoothstep(0.72, 0.90, r3));
             fc = mix(fc, uSkinCol, smoothstep(0.89, 0.94, r3));
-            fc = mix(fc, vec3(0.28, 0.12, 0.0.49, 0.55, pitD));
+            fc = mix(fc, vec3(0.28, 0.12, 0.05), 1.0 - smoothstep(0.49, 0.55, pitD));
             volCol = fc + grain;
           } else if (ft == 2) {
             // 2. RED ONION: concentric purple & white crisp rings
@@ -2428,8 +2427,5 @@
     cloneMaterialWithPlaneCuts,
     sliceGeometryByPlane,
     sliceMeshByPlanes,
-  };
-})();
-hByPlanes,
   };
 })();
